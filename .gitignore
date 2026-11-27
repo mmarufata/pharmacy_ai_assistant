@@ -28,3 +28,6 @@ __pycache__/
 # Additional environment protection
 .env.*
 !.env.example
+
+# Integration virtual environment
+.venv_integration/
