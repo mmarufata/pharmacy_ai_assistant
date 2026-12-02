@@ -1,4 +1,4 @@
-"""Gün 1 ölçümü: 13 doğrulanmış soruyu asistana sorar, sonucu referans SQL'in sonucuyla karşılaştırır.
+""" 13 doğrulanmış soruyu asistana sorar, sonucu referans SQL'in sonucuyla karşılaştırır.
 
 Çalıştırma (ai/ klasöründen):  python -m eval.run_day1
 Çıktı: eval/results_day1.csv ve ekranda özet.
