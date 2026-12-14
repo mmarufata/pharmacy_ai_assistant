@@ -3738,7 +3738,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
                     chatForm.dataset.initialized = "true";
 
-                    function addChatMessage(message, type) {
+                    function addChatMessage(message, type, result = null) {
                         const bubble = document.createElement("div");
                         bubble.className = "ai-message " +
                             (type === "user" ? "user-message" : "assistant-message");
@@ -3751,6 +3751,84 @@ document.addEventListener("DOMContentLoaded", function () {
                         content.textContent = message;
 
                         bubble.append(label, content);
+
+                        if (
+                            result &&
+                            result.status === "ok" &&
+                            Array.isArray(result.columns) &&
+                            result.columns.length > 0 &&
+                            Array.isArray(result.rows)
+                        ) {
+                            const wrapper = document.createElement("div");
+                            wrapper.className = "ai-result-wrapper";
+                            wrapper.style.overflowX = "auto";
+                            wrapper.style.maxHeight = "320px";
+                            wrapper.style.marginTop = "12px";
+
+                            const table = document.createElement("table");
+                            table.className = "ai-result-table";
+                            table.style.width = "100%";
+                            table.style.borderCollapse = "collapse";
+
+                            const thead = document.createElement("thead");
+                            const headerRow = document.createElement("tr");
+
+                            result.columns.forEach(function (column) {
+                                const th = document.createElement("th");
+                                th.textContent = String(column);
+                                th.style.padding = "8px";
+                                th.style.borderBottom = "1px solid #d1d5db";
+                                th.style.textAlign = "left";
+                                headerRow.appendChild(th);
+                            });
+
+                            thead.appendChild(headerRow);
+                            table.appendChild(thead);
+
+                            const tbody = document.createElement("tbody");
+
+                            result.rows.forEach(function (row) {
+                                if (!Array.isArray(row)) return;
+
+                                const tr = document.createElement("tr");
+
+                                result.columns.forEach(function (_, index) {
+                                    const td = document.createElement("td");
+                                    const value = row[index];
+
+                                    td.textContent = value == null
+                                        ? "-"
+                                        : typeof value === "object"
+                                            ? JSON.stringify(value)
+                                            : String(value);
+
+                                    td.style.padding = "8px";
+                                    td.style.borderBottom = "1px solid #e5e7eb";
+                                    tr.appendChild(td);
+                                });
+
+                                tbody.appendChild(tr);
+                            });
+
+                            table.appendChild(tbody);
+                            wrapper.appendChild(table);
+                            bubble.appendChild(wrapper);
+
+                            const info = document.createElement("div");
+                            info.className = "ai-result-info";
+                            info.style.fontSize = "12px";
+                            info.style.marginTop = "8px";
+
+                            const count = result.row_count ?? result.rows.length;
+
+                            info.textContent = count + " sonuç döndürüldü.";
+
+                            if (result.truncated) {
+                                info.textContent += " Sonuçlar sınırlandırıldı.";
+                            }
+
+                            bubble.appendChild(info);
+                        }
 
                         chatMessages.appendChild(bubble);
                         chatMessages.scrollTop = chatMessages.scrollHeight;
@@ -3802,31 +3880,59 @@ document.addEventListener("DOMContentLoaded", function () {
 
                             const data = await response.json();
 
-                            if (!response.ok || !data.success) {
-                                throw new Error(data.message || "İstek başarısız oldu.");
+                            if (!response.ok) {
+                                throw new Error(
+                                    data.message || "AI isteği başarısız oldu."
+                                );
                             }
-
-
-                            const answerParts = [];
-
-                            if (data.message) {
-                                answerParts.push(data.message);
-                            }
-
-                            if (data.context) {
-                                const contextText = typeof data.context === "string"
-                                    ? data.context
-                                    : JSON.stringify(data.context, null, 2);
-
-                                answerParts.push("İlgili kaynaklar:\n" + contextText);
-                            }
-
-                            const answer = answerParts.join("\n\n") ||
-                                "AI asistanından boş yanıt alındı.";
-
 
                             typingIndicator.remove();
-                            addChatMessage(answer, "assistant");
+
+                            if (data.status === "ok") {
+                                const answer =
+                                    data.summary ||
+                                    data.message ||
+                                    "Sorgu başarıyla tamamlandı.";
+
+                                addChatMessage(answer, "assistant", data);
+
+                            } else if (
+                                ["refused", "rejected", "clarify", "error"]
+                                    .includes(data.status)
+                            ) {
+                                addChatMessage(
+                                    data.message ||
+                                    "İstek tamamlanamadı. Lütfen tekrar deneyin.",
+                                    "assistant"
+                                );
+
+                            } else if (data.success === true) {
+                                const answerParts = [];
+
+                                if (data.summary || data.message) {
+                                    answerParts.push(data.summary || data.message);
+                                }
+
+                                if (data.context) {
+                                    const contextText =
+                                        typeof data.context === "string"
+                                            ? data.context
+                                            : JSON.stringify(data.context, null, 2);
+
+                                    answerParts.push("İlgili kaynaklar:\\n" + contextText);
+                                }
+
+                                addChatMessage(
+                                    answerParts.join("\\n\\n") ||
+                                    "AI asistanından boş yanıt alındı.",
+                                    "assistant"
+                                );
+
+                            } else {
+                                throw new Error(
+                                    data.message || "Geçersiz AI yanıtı."
+                                );
+                            }
 
 
                         } catch (error) {
