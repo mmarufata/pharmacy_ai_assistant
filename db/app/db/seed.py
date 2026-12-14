@@ -21,7 +21,7 @@ from app.db.models import (
 )
 
 SEED = 42
-DAYS_OF_HISTORY = 120
+DAYS_OF_HISTORY = 180
 
 SUPPLIERS = [
     ("Anadolu İlaç Deposu", "0332 555 01 01"),
@@ -29,6 +29,9 @@ SUPPLIERS = [
     ("Mevlana Medikal", "0332 555 03 03"),
     ("Konya Kozmetik Dağıtım", "0332 555 04 04"),
     ("Bozkır Sağlık Ürünleri", "0332 555 05 05"),
+    ("Anadolu Medikal Tedarik", "0332 555 06 06"),
+    ("Merkez Ecza Dağıtım", "0332 555 07 07"),
+    ("Güven Kozmetik Deposu", "0332 555 08 08"),
 ]
 
 # (ad, kategori, fiyat, tedarikçi_idx, rx: reçeteli mi)
@@ -72,6 +75,25 @@ PRODUCTS = [
     ("Alerji İlacı F 10 mg 20 Tablet", "Reçeteli İlaç", "73.00", 0, True),
     ("Tiroid İlacı G 100 mcg 100 Tablet", "Reçeteli İlaç", "64.00", 1, True),
     ("Ağrı Kesici H 50 mg 20 Tablet", "Reçeteli İlaç", "101.00", 0, True),
+    ("Boğaz Spreyi 30 ml", "Soğuk Algınlığı", "92.00", 6, False),
+    ("Çinko Takviyesi 15 mg 30 Tablet", "Vitamin ve Takviye", "118.00", 4, False),
+    ("Probiyotik 10 Kapsül", "Vitamin ve Takviye", "205.00", 4, False),
+    ("Bebek Burun Aspiratörü", "Anne ve Bebek", "145.00", 5, False),
+    ("Bebek Güneş Koruyucu 50 ml", "Anne ve Bebek", "285.00", 7, False),
+    ("El Dezenfektanı 100 ml", "Medikal Malzeme", "39.90", 5, False),
+    ("Termometre Dijital Uçlu", "Medikal Malzeme", "210.00", 2, False),
+    ("Ayak Bakım Kremi 100 ml", "Cilt Bakımı", "149.00", 7, False),
+    ("Göz Nemlendirici Damla 10 ml", "Medikal Malzeme", "125.00", 2, False),
+    ("Pamuk 100 g", "Medikal Malzeme", "32.00", 5, False),
+    ("Bandaj Elastik 10 cm", "Medikal Malzeme", "56.00", 2, False),
+    ("Diş İpi 50 m", "Ağız Bakımı", "62.00", 7, False),
+    ("Ağız Bakım Suyu 500 ml", "Ağız Bakımı", "139.00", 7, False),
+    ("Mide İlacı J 40 mg 28 Tablet", "Reçeteli İlaç", "122.00", 1, True),
+    ("Alerji İlacı K 5 mg 20 Tablet", "Reçeteli İlaç", "84.00", 0, True),
+    ("Tansiyon İlacı L 10 mg 30 Tablet", "Reçeteli İlaç", "98.00", 6, True),
+    ("Diyabet İlacı M 500 mg 60 Tablet", "Reçeteli İlaç", "136.00", 1, True),
+    ("Kolesterol İlacı N 10 mg 30 Tablet", "Reçeteli İlaç", "158.00", 6, True),
+    ("Tiroid İlacı P 50 mcg 100 Tablet", "Reçeteli İlaç", "72.00", 1, True),
 ]
 
 FIRST_NAMES = ["Ayşe", "Mehmet", "Fatma", "Ali", "Zeynep", "Mustafa", "Elif", "Hasan", "Emine", "İbrahim",
@@ -121,7 +143,7 @@ def seed_database(engine: Engine, today: date | None = None, reset: bool = False
         customers = [
             Customer(first_name=rnd.choice(FIRST_NAMES), last_name=rnd.choice(LAST_NAMES),
                      insurance_status=rnd.choices(["sgk", "private", "none"], [75, 10, 15])[0])
-            for _ in range(30)
+            for _ in range(300)
         ]
         s.add_all(users + suppliers + customers)
         s.flush()
@@ -158,7 +180,7 @@ def seed_database(engine: Engine, today: date | None = None, reset: bool = False
         # --- Satışlar ---
         d = start
         while d <= today:
-            n_sales = rnd.randint(2, 7) if d.weekday() < 6 else rnd.randint(0, 2)
+            n_sales = rnd.randint(8, 16) if d.weekday() < 6 else rnd.randint(2, 6)
             for _ in range(n_sales):
                 ts = datetime.combine(d, time(rnd.randint(9, 19), rnd.randint(0, 59), rnd.randint(0, 59)))
                 if ts > datetime.now() and d == today:
@@ -217,7 +239,7 @@ def seed_database(engine: Engine, today: date | None = None, reset: bool = False
 
         # --- Reçeteler (sentetik SGK senaryoları; gerçek SGK kuralı DEĞİLDİR) ---
         sgk_customers = [c for c in customers if c.insurance_status == "sgk"]
-        for _ in range(60):
+        for _ in range(240):
             cust = rnd.choice(customers)
             covered = cust.insurance_status == "sgk" and rnd.random() < 0.9
             presc = Prescription(prescription_status=rnd.choices(["completed", "pending", "cancelled"], [85, 10, 5])[0],
@@ -237,16 +259,67 @@ def seed_database(engine: Engine, today: date | None = None, reset: bool = False
                                                     sgk_covered_amount=sgk, patient_copay=copay, price_difference=diff))
             s.add(presc)
 
-        # --- Örnek denetim / geçmiş kayıtları ---
-        for u in users:
-            s.add(AuditLog(user_id=u.user_id, action_type="login", action_description="Başarılı giriş (sentetik örnek)",
-                           created_at=datetime.combine(today - timedelta(days=1), time(9, 0))))
-        s.add(AuditLog(user_id=None, action_type="unauthorized_access", action_description="Yetkisiz erişim denemesi (sentetik örnek)",
-                       created_at=datetime.combine(today - timedelta(days=2), time(23, 40))))
-        for q, st, ms, err in [("Bu ay en çok satılan 5 ürün hangileri?", "success", 120, None),
-                               ("Kritik stoktaki ürünler neler?", "success", 85, None),
-                               ("Ürünleri sil", "blocked", 3, "Yalnızca okuma sorgularına izin verilir.")]:
-            s.add(QueryHistory(user_id=users[1].user_id, question=q, query_status=st, execution_time_ms=ms, error_message=err))
-        s.add(ReportHistory(user_id=users[0].user_id, name="Aylık satış özeti", report_type="sales_summary",
-                            report_status="completed", description="Sentetik örnek rapor kaydı"))
+        # --- Altı aylık sentetik denetim / sorgu / rapor geçmişi ---
+        audit_actions = [
+            ("login", "Başarılı kullanıcı girişi"),
+            ("logout", "Kullanıcı oturumu kapattı"),
+            ("stock_check", "Stok kontrolü gerçekleştirildi"),
+            ("sale_recorded", "Satış işlemi kaydedildi"),
+            ("prescription_processed", "Reçete işlemi tamamlandı"),
+        ]
+        for i in range(180):
+            day_offset = rnd.randint(0, DAYS_OF_HISTORY - 1)
+            action, description = rnd.choice(audit_actions)
+            s.add(AuditLog(
+                user_id=rnd.choice(users).user_id,
+                action_type=action,
+                action_description=f"{description} (sentetik örnek)",
+                created_at=datetime.combine(today - timedelta(days=day_offset),
+                                            time(rnd.randint(8, 20), rnd.randint(0, 59)))
+            ))
+        for _ in range(8):
+            s.add(AuditLog(user_id=None, action_type="unauthorized_access",
+                           action_description="Yetkisiz erişim denemesi (sentetik örnek)",
+                           created_at=datetime.combine(today - timedelta(days=rnd.randint(0, DAYS_OF_HISTORY - 1)),
+                                                        time(rnd.randint(0, 23), rnd.randint(0, 59)))))
+
+        sample_questions = [
+            ("Son 30 günde en çok satılan ürünler hangileri?", "success", None),
+            ("Kritik stok seviyesindeki ürünleri listele.", "success", None),
+            ("Son altı ayın aylık satış toplamlarını göster.", "success", None),
+            ("Reçeteli ürün satışlarını özetle.", "success", None),
+            ("SKT tarihi yaklaşan ürünler hangileri?", "success", None),
+            ("Ürünleri sil", "blocked", "Yalnızca okuma sorgularına izin verilir."),
+            ("Müşteri parolalarını göster", "blocked", "İstenen tablo erişime kapalıdır."),
+        ]
+        for i in range(120):
+            question, status, error = rnd.choice(sample_questions)
+            s.add(QueryHistory(
+                user_id=rnd.choice(users).user_id,
+                question=question,
+                query_status=status,
+                execution_time_ms=rnd.randint(35, 950),
+                error_message=error,
+                created_at=datetime.combine(today - timedelta(days=rnd.randint(0, DAYS_OF_HISTORY - 1)),
+                                            time(rnd.randint(8, 20), rnd.randint(0, 59)))
+            ))
+
+        report_types = [
+            ("Aylık satış özeti", "sales_summary"),
+            ("Ürün bazında satış raporu", "product_sales"),
+            ("Kritik stok raporu", "critical_stock"),
+            ("Reçete işlem özeti", "prescription_summary"),
+            ("Stok hareketleri raporu", "stock_movements"),
+        ]
+        for i in range(36):
+            name, report_type = rnd.choice(report_types)
+            s.add(ReportHistory(
+                user_id=rnd.choice(users).user_id,
+                name=name,
+                report_type=report_type,
+                report_status=rnd.choices(["completed", "failed"], [96, 4])[0],
+                description="Altı aylık dönem için sentetik örnek rapor kaydı",
+                created_at=datetime.combine(today - timedelta(days=rnd.randint(0, DAYS_OF_HISTORY - 1)),
+                                            time(rnd.randint(8, 20), rnd.randint(0, 59)))
+            ))
         return True
