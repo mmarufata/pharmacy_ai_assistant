@@ -1,4 +1,4 @@
-# ai/ — Text-to-SQL asistanı (Merve'nin bölümü) · Gün 1
+# ai/ — Text-to-SQL asistanı 
 
 Kullanıcının Türkçe sorusunu Gemini ile SQL'e çevirir, sonucu çalıştırır, kısa özet yazar.
 Bu sürümde veritabanı çağrısı bir **stub**'tır (`app/sql_tools.py`); MCP'ye geçişte yalnızca
