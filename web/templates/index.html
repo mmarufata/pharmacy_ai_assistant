@@ -1,13 +1,24 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="tr">
 
 <head>
-    <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='favicon.svg') }}">
+    <script src="/static/js/auth_session.js?v=2"></script>
+
+    <link rel="icon" type="image/svg+xml" href="/static/favicon.svg?v=2">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Eczane Otomasyonu</title>
+    <title>EczaneAI | Management System</title>
 
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/corporate-theme.css') }}?v=2">
+<link rel="stylesheet" href="/static/css/staff_page.css?v=6">
+<link rel="stylesheet" href="/static/css/history_page.css?v=1">
+<link rel="stylesheet" href="/static/css/report_page.css?v=1">
+<link rel="stylesheet" href="/static/css/report_settings.css?v=2">
+<link rel="stylesheet" href="/static/css/role_menu.css?v=1">
+<link rel="stylesheet" href="/static/css/account_switch.css?v=1">
+<link rel="stylesheet" href="/static/css/role_actions.css?v=2">
+<link rel="stylesheet" href="/static/css/notifications.css?v=2">
 </head>
 
 <body>
@@ -18,48 +29,73 @@
         <aside class="sidebar">
 
             <div class="logo">
-                <span class="logo-icon">✚</span>
+                <span class="logo-icon">
+    <img src="/static/favicon.svg?v=2" alt="" aria-hidden="true" style="width:100%;height:100%;display:block;">
+</span>
                 <span>Eczane<span class="logo-light">AI</span></span>
             </div>
 
             <nav class="menu">
 
-                <a href="/ai-asistan" class="menu-item">
+<a data-roles="admin pharmacist staff" hidden href="/ai-asistan" class="menu-item">
                     <span>✦</span>
                     AI Asistan
                 </a>
 
-                <a href="#" class="menu-item active">
+<a data-roles="admin pharmacist staff" hidden href="#" class="menu-item active">
                     <span>▦</span>
                     Dashboard
                 </a>
 
-                <a href="#" class="menu-item">
+<a data-roles="admin pharmacist staff" hidden href="#" class="menu-item">
                     <span>▤</span>
                     Satış
                 </a>
 
-                <a href="#" class="menu-item">
+<a data-roles="admin pharmacist staff" hidden href="#" class="menu-item">
                     <span>▣</span>
                     Ürünler
                 </a>
 
-                <a href="#" class="menu-item">
+<a data-roles="admin pharmacist staff" hidden href="#" class="menu-item">
                     <span>♙</span>
                     Müşteriler
                 </a>
 
-                <a href="#" class="menu-item">
+<a data-roles="admin pharmacist staff" hidden href="#" class="menu-item">
+                    <span>&#9636;</span>
+                    Reçeteler
+                </a>
+
+<a data-roles="admin pharmacist" hidden href="#" class="menu-item">
                     <span>▥</span>
                     Analiz
                 </a>
 
-                <a href="#" class="menu-item">
+<a data-roles="admin" hidden href="#" class="menu-item"
+       id="staffMenu">
+        <span>&#9817;</span>
+        Personel Y&ouml;netimi
+    </a>
+
+<a data-roles="admin pharmacist staff" hidden href="#" class="menu-item"
+       id="historyMenu">
+        <span>&#8634;</span>
+        Ge&ccedil;mi&#351;
+    </a>
+
+<a data-roles="admin" hidden href="#" class="menu-item" id="reportsMenu">
+        <span>&#9636;</span>
+        Raporlar
+    </a>
+
+<a data-roles="admin" hidden href="#" class="menu-item">
                     <span>⚙</span>
                     Ayarlar
                 </a>
 
-            </nav>
+</nav>
+    
 
             <div class="sidebar-bottom">
                 <div class="help-card">
@@ -89,18 +125,87 @@
                         <input type="text" id="globalProductSearch" name="globalProductSearch" autocomplete="off" placeholder="İlaç veya ürün ara...">
                     </div>
 
-                    <button class="notification">♧</button>
+                    
+<div class="notification-wrapper">
+    <button type="button" class="notification"
+            id="notificationTrigger"
+            aria-label="Bildirimler"
+            aria-expanded="false"
+            aria-controls="notificationPanel">
+        <svg width="23" height="23" viewBox="0 0 24 24"
+             fill="none" stroke="currentColor"
+             stroke-width="1.7" stroke-linecap="round"
+             stroke-linejoin="round" aria-hidden="true">
+            <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/>
+            <path d="M10 21h4"/>
+        </svg>
+        <span id="notificationCount" hidden>0</span>
+    </button>
 
-                    <div class="profile">
-                        <div class="profile-avatar">E</div>
-                    </div>
+    <section id="notificationPanel" hidden>
+        <div class="nc-header">
+            <div>
+                <h3>Bildirimler</h3>
+                <p>G&uuml;ncel stok ve SKT uyar&#305;lar&#305;</p>
+            </div>
+            <button type="button" id="ncClose"
+                    aria-label="Kapat">&times;</button>
+        </div>
+        <div id="ncContent" aria-live="polite">
+            Y&uuml;kleniyor...
+        </div>
+        <button type="button" id="ncRefresh">
+            &#8635; Bildirimleri Yenile
+        </button>
+    </section>
+</div>
+
+
+                    
+<div class="profile user-profile" id="userProfile">
+    <button type="button" class="profile-trigger"
+            id="profileTrigger" aria-expanded="false"
+            aria-controls="profileDropdown">
+        <div class="profile-avatar" id="profileInitials">E</div>
+        <div class="profile-identity">
+            <strong id="profileName">EczaneAI</strong>
+            <small id="profileRole">...</small>
+        </div>
+        <span class="profile-chevron">&#8964;</span>
+    </button>
+
+    <div class="profile-dropdown" id="profileDropdown" hidden>
+        <div class="profile-dropdown-header">
+            <strong>Hesab&#305;m</strong>
+            <span id="profileEmail"></span>
+        </div>
+        <div class="profile-role-info">
+            <span>&#10003;</span>
+            <span id="profilePermission"></span>
+        </div>
+        
+<div class="as-panel" id="accountSwitchPanel">
+    <div class="as-heading">HESAP DE&#286;&#304;&#350;T&#304;R</div>
+    <div id="asAccounts"></div>
+    <button type="button" id="asAddAccount" class="as-add">
+        + Ba&#351;ka bir hesapla giri&#351; yap
+    </button>
+</div>
+
+<button type="button" id="profileLogout"
+                class="profile-logout">
+            &#10140; &#199;&#305;k&#305;&#351; Yap
+        </button>
+    </div>
+</div>
+
 
                 </div>
 
             </header>
 
 
-            <div id="criticalStockWarning" class="critical-stock-warning"></div>
+            
 
             <!-- AI ECZANE ASİSTANI -->
 
@@ -344,7 +449,53 @@
         </main>
 
     </div>
-    <script src="{{ url_for('static', filename='js/app.js') }}?v=3"></script>
+    <script src="{{ url_for('static', filename='js/app.js') }}?v=13"></script>
+<script src="/static/js/user_profile.js?v=1"></script>
+<script src="/static/js/staff_page.js?v=2"></script>
+<script src="/static/js/history_page.js?v=1"></script>
+<script src="/static/js/report_page.js?v=1"></script>
+<script src="/static/js/report_settings.js?v=4"></script>
+<script src="/static/js/role_menu.js?v=1"></script>
+
+<dialog id="asDialog" class="as-dialog">
+    <form id="asForm">
+        <div class="as-dialog-header">
+            <h2>Hesap De&#287;i&#351;tir</h2>
+            <button type="button" id="asClose"
+                    class="as-close"
+                    aria-label="Kapat">&times;</button>
+        </div>
+
+        <p id="asTargetName">
+            Ge&ccedil;mek istedi&#287;iniz hesab&#305; girin.
+        </p>
+
+        <label for="asEmail">E-posta</label>
+        <input id="asEmail" type="email"
+               autocomplete="username"
+               maxlength="255" required>
+
+        <label for="asPassword">&#350;ifre</label>
+        <input id="asPassword" type="password"
+               autocomplete="current-password"
+               maxlength="256" required>
+
+        <div id="asMessage" role="alert"></div>
+
+        <div class="as-actions">
+            <button type="button" id="asCancel">
+                Vazge&ccedil;
+            </button>
+            <button type="submit" id="asSubmit">
+                Hesaba Ge&ccedil;
+            </button>
+        </div>
+    </form>
+</dialog>
+
+<script src="/static/js/account_switch.js?v=1"></script>
+<script src="/static/js/role_actions.js?v=2"></script>
+<script src="/static/js/notifications.js?v=1"></script>
 </body>
 
 </html>

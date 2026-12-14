@@ -1,0 +1,12 @@
+
+ALTER TABLE public.users
+    ADD COLUMN IF NOT EXISTS is_active
+        BOOLEAN NOT NULL DEFAULT TRUE,
+    ADD COLUMN IF NOT EXISTS created_at
+        TIMESTAMPTZ,
+    ADD COLUMN IF NOT EXISTS deactivated_at
+        TIMESTAMPTZ;
+
+ALTER TABLE public.users
+    ALTER COLUMN created_at
+    SET DEFAULT CURRENT_TIMESTAMP;

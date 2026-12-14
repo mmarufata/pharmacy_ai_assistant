@@ -2143,7 +2143,8 @@ tbody tr:hover {
     margin-top: 4px;
 }
 
-#addProductForm input {
+#addProductForm input,
+#addProductForm select {
     width: 100%;
     min-height: 46px;
     padding: 11px 14px;
@@ -2157,7 +2158,8 @@ tbody tr:hover {
     box-sizing: border-box;
 }
 
-#addProductForm input:focus {
+#addProductForm input:focus,
+#addProductForm select:focus {
     border-color: #91c94f;
     box-shadow: 0 0 0 3px rgba(145, 201, 79, 0.12);
 }
@@ -4129,3 +4131,681 @@ tbody tr:hover {
         padding: 20px;
     }
 }
+
+
+/* SALES FORM DESIGN FIX */
+
+#salesForm .sale-field {
+    display: flex;
+    flex-direction: column;
+    align-self: start;
+    gap: 8px;
+    min-width: 0;
+}
+
+#salesForm .sale-field label {
+    font-size: 13px;
+    font-weight: 500;
+    margin: 0;
+}
+
+#salesForm .sale-field select,
+#salesForm .sale-field input {
+    width: 100%;
+    height: 44px;
+    min-height: 44px;
+    padding: 10px 14px;
+    box-sizing: border-box;
+    border: 1px solid #d7e3ce;
+    border-radius: 10px;
+    background-color: #f8faf6;
+    color: #263b30;
+    font-family: inherit;
+    font-size: 13px;
+    outline: none;
+    transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+#salesForm .sale-field select {
+    cursor: pointer;
+}
+
+#salesForm .sale-field select:focus,
+#salesForm .sale-field input:focus {
+    border-color: #91c94d;
+    box-shadow: 0 0 0 3px rgba(145, 201, 77, 0.15);
+}
+
+#salesForm .sale-field-hint {
+    font-size: 11px;
+    margin: 0;
+}
+
+@media (max-width: 600px) {
+    #salesForm {
+        grid-template-columns: 1fr;
+    }
+}
+
+
+
+/* SALES REFUND BUTTON DESIGN */
+
+.sales-form-panel .btn-danger {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 85px;
+    min-height: 32px;
+    padding: 7px 14px;
+    border: 1px solid #efcaca;
+    border-radius: 8px;
+    background: #fff1f1;
+    color: #b94a48;
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.sales-form-panel .btn-danger:hover:not(:disabled) {
+    background: #fce0e0;
+    border-color: #dc9999;
+}
+
+.sales-form-panel .btn-danger:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.sales-form-panel .btn-danger:focus-visible {
+    outline: 2px solid #b94a48;
+    outline-offset: 2px;
+}
+
+
+
+/* SALES HISTORY FINAL DESIGN */
+
+.sale-status-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 6px 11px;
+    border-radius: 20px;
+    font-size: 11px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.sale-status-completed {
+    background: #e6f4df;
+    color: #39723b;
+}
+
+.sale-status-refunded {
+    background: #fce8e8;
+    color: #b94a48;
+}
+
+.sale-status-cancelled,
+.sale-status-unknown {
+    background: #eeeeee;
+    color: #666666;
+}
+
+.sales-history-container {
+    overflow-x: auto;
+}
+
+.sales-history-container .products-table th,
+.sales-history-container .products-table td {
+    vertical-align: middle;
+    padding: 12px 10px;
+}
+
+.sales-history-container .products-table th {
+    white-space: nowrap;
+}
+
+.sales-history-container .btn-danger {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 85px;
+    min-height: 32px;
+    padding: 7px 14px;
+    border: 1px solid #efcaca;
+    border-radius: 8px;
+    background: #fff1f1;
+    color: #b94a48;
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.sales-history-container .btn-danger:hover:not(:disabled) {
+    background: #fce0e0;
+}
+
+.sales-history-container .btn-danger:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+
+/* CUSTOMER POSTGRESQL FORM DESIGN */
+
+.customer-name-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+}
+
+.customer-name-grid .customer-form-group {
+    min-width: 0;
+}
+
+#customerForm input,
+#customerForm select {
+    width: 100%;
+    min-height: 44px;
+    padding: 10px 14px;
+    box-sizing: border-box;
+    border: 1px solid #d7e3ce;
+    border-radius: 10px;
+    background: #f8faf6;
+    color: #263b30;
+    font-family: inherit;
+    font-size: 13px;
+}
+
+#customerForm select {
+    cursor: pointer;
+}
+
+#customerForm input:focus,
+#customerForm select:focus {
+    outline: none;
+    border-color: #91c94d;
+    box-shadow: 0 0 0 3px rgba(145,201,77,0.15);
+}
+
+.customer-modal-content {
+    max-height: 90vh;
+    overflow-y: auto;
+}
+
+@media (max-width: 600px) {
+    .customer-name-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+
+
+/* PRESCRIPTION PAGE DESIGN */
+
+.prescription-page .rx-stats {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 16px;
+    margin: 20px 0;
+}
+
+.prescription-page .rx-stat {
+    background: var(--card-bg, #fff);
+    border: 1px solid #e5e7eb;
+    border-radius: 14px;
+    padding: 20px;
+}
+
+.prescription-page .rx-stat span {
+    color: #64748b;
+    font-size: 14px;
+}
+
+.prescription-page .rx-stat h3 {
+    font-size: 28px;
+    margin: 10px 0 0;
+}
+
+.prescription-page .rx-green h3 { color: #15803d; }
+.prescription-page .rx-yellow h3 { color: #b45309; }
+.prescription-page .rx-red h3 { color: #dc2626; }
+
+.prescription-page .rx-panel {
+    margin-bottom: 24px;
+}
+
+.prescription-page .rx-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+    margin: 16px 0;
+}
+
+.prescription-page .rx-product-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) 100px auto;
+    align-items: end;
+    gap: 12px;
+    margin: 20px 0;
+}
+
+.prescription-page input,
+.prescription-page select {
+    box-sizing: border-box;
+    width: 100%;
+    height: 44px;
+    border: 1px solid #d1d5db;
+    border-radius: 8px;
+    padding: 10px 12px;
+    font: inherit;
+    background: var(--card-bg, #fff);
+    color: inherit;
+}
+
+.prescription-page .rx-table-wrap {
+    overflow-x: auto;
+    margin: 16px 0;
+}
+
+.prescription-page .rx-summary {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    background: #f8fafc;
+    padding: 18px;
+    border-radius: 12px;
+    color: #334155;
+}
+
+.prescription-page .rx-summary div {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.prescription-page .rx-note {
+    font-size: 13px;
+    color: #64748b;
+    margin: 14px 0;
+}
+
+.prescription-page .rx-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.prescription-page .rx-actions button,
+.prescription-page .rx-remove {
+    border: 1px solid #e2e8f0;
+    border-radius: 6px;
+    padding: 7px 10px;
+    cursor: pointer;
+    background: #f8fafc;
+    color: #334155;
+}
+
+.prescription-page .rx-remove {
+    color: #b91c1c;
+}
+
+.prescription-page .rx-complete {
+    color: #15803d !important;
+}
+
+.prescription-page .rx-badge {
+    display: inline-block;
+    padding: 5px 10px;
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.prescription-page .rx-pending {
+    background: #fef3c7;
+    color: #92400e;
+}
+
+.prescription-page .rx-completed {
+    background: #dcfce7;
+    color: #166534;
+}
+
+.prescription-page .rx-cancelled {
+    background: #fee2e2;
+    color: #991b1b;
+}
+
+.prescription-page button:disabled {
+    opacity: .5;
+    cursor: not-allowed;
+}
+
+.prescription-page #rxDetails {
+    margin-top: 24px;
+    padding: 16px;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+}
+
+@media (max-width: 900px) {
+    .prescription-page .rx-stats,
+    .prescription-page .rx-summary {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 600px) {
+    .prescription-page .rx-grid,
+    .prescription-page .rx-summary,
+    .prescription-page .rx-product-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+
+
+/* PRESCRIPTION BUTTON DESIGN FIX */
+
+.prescription-page #rxAddItem,
+.prescription-page #rxSave {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 12px 22px;
+    border: none;
+    border-radius: 9px;
+    background: #96c95c;
+    color: #ffffff;
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background .2s ease,
+                box-shadow .2s ease,
+                transform .2s ease;
+}
+
+.prescription-page #rxAddItem {
+    min-width: 100px;
+    height: 44px;
+}
+
+.prescription-page #rxSave {
+    min-width: 200px;
+    margin-top: 8px;
+}
+
+.prescription-page #rxAddItem:hover:not(:disabled),
+.prescription-page #rxSave:hover:not(:disabled) {
+    background: #7eb344;
+    box-shadow: 0 4px 12px rgba(126, 179, 68, .22);
+    transform: translateY(-1px);
+}
+
+.prescription-page #rxAddItem:active,
+.prescription-page #rxSave:active {
+    transform: translateY(0);
+}
+
+/* Product selection alignment */
+
+.prescription-page .rx-product-grid {
+    grid-template-columns: minmax(0, 1fr) 100px 110px;
+    align-items: end;
+    gap: 12px;
+}
+
+.prescription-page .rx-product-grid .form-group {
+    margin-bottom: 0;
+}
+
+/* History action buttons */
+
+.prescription-page .rx-actions button,
+.prescription-page .rx-remove {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    min-height: 34px;
+    padding: 8px 13px;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background .2s ease,
+                transform .2s ease;
+}
+
+.prescription-page button[data-rx-action="details"] {
+    background: #f1f5f9;
+    border-color: #dbe3eb;
+    color: #475569;
+}
+
+.prescription-page button[data-rx-action="details"]:hover {
+    background: #e2e8f0;
+}
+
+.prescription-page button[data-rx-action="complete"] {
+    background: #dcfce7;
+    color: #15803d;
+}
+
+.prescription-page button[data-rx-action="complete"]:hover {
+    background: #bbf7d0;
+}
+
+.prescription-page button[data-rx-action="cancel"],
+.prescription-page .rx-remove {
+    background: #fee2e2;
+    color: #b91c1c;
+}
+
+.prescription-page button[data-rx-action="cancel"]:hover,
+.prescription-page .rx-remove:hover {
+    background: #fecaca;
+}
+
+.prescription-page button:focus-visible {
+    outline: 2px solid #7eb344;
+    outline-offset: 3px;
+}
+
+.prescription-page button:disabled {
+    opacity: .5;
+    cursor: not-allowed;
+    transform: none;
+    box-shadow: none;
+}
+
+@media (max-width: 600px) {
+    .prescription-page .rx-product-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .prescription-page #rxAddItem,
+    .prescription-page #rxSave {
+        width: 100%;
+    }
+}
+
+
+
+/* PRESCRIPTION CONFIRM MODAL */
+
+.rx-confirm-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 99999;
+    background: rgba(15, 23, 42, .48);
+    backdrop-filter: blur(3px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+}
+
+.rx-confirm-modal {
+    position: relative;
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 460px;
+    max-height: 90vh;
+    overflow-y: auto;
+    background: #ffffff;
+    border-radius: 20px;
+    padding: 32px;
+    text-align: center;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, .18);
+    animation: rxConfirmEnter .2s ease-out;
+}
+
+@keyframes rxConfirmEnter {
+    from {
+        opacity: 0;
+        transform: translateY(12px) scale(.97);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+.rx-confirm-close {
+    position: absolute;
+    top: 14px;
+    right: 16px;
+    width: 32px;
+    height: 32px;
+    border: none;
+    background: transparent;
+    color: #94a3b8;
+    font-size: 25px;
+    cursor: pointer;
+}
+
+.rx-confirm-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 68px;
+    height: 68px;
+    margin: 0 auto 20px;
+    border-radius: 50%;
+    font-size: 32px;
+    font-weight: 600;
+}
+
+.rx-confirm-green .rx-confirm-icon {
+    background: #e9f5df;
+    color: #659b35;
+}
+
+.rx-confirm-red .rx-confirm-icon {
+    background: #fee2e2;
+    color: #dc2626;
+}
+
+.rx-confirm-modal h3 {
+    font-size: 22px;
+    font-weight: 700;
+    color: #1e293b;
+    margin: 0 0 12px;
+}
+
+.rx-confirm-modal p {
+    color: #64748b;
+    font-size: 14px;
+    line-height: 1.6;
+    margin-bottom: 18px;
+}
+
+.rx-confirm-info {
+    background: #f5f7f9;
+    color: #475569;
+    padding: 15px;
+    border-radius: 10px;
+    font-size: 13px;
+    line-height: 1.6;
+}
+
+.rx-confirm-actions {
+    display: flex;
+    gap: 12px;
+    margin-top: 24px;
+}
+
+.rx-confirm-actions button {
+    flex: 1;
+    min-height: 44px;
+    padding: 12px 15px;
+    border-radius: 9px;
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background .2s ease;
+}
+
+.rx-confirm-cancel {
+    border: 1px solid #dbe3eb;
+    background: #ffffff;
+    color: #475569;
+}
+
+.rx-confirm-cancel:hover {
+    background: #f1f5f9;
+}
+
+.rx-confirm-accept {
+    border: none;
+    color: #ffffff;
+}
+
+.rx-confirm-green .rx-confirm-accept {
+    background: #96c95c;
+}
+
+.rx-confirm-green .rx-confirm-accept:hover {
+    background: #7eb344;
+}
+
+.rx-confirm-red .rx-confirm-accept {
+    background: #dc2626;
+}
+
+.rx-confirm-red .rx-confirm-accept:hover {
+    background: #b91c1c;
+}
+
+.rx-confirm-modal button:focus-visible {
+    outline: 2px solid #64748b;
+    outline-offset: 3px;
+}
+
+@media (max-width: 480px) {
+    .rx-confirm-modal {
+        padding: 24px;
+    }
+
+    .rx-confirm-actions {
+        flex-direction: column;
+    }
+}
+

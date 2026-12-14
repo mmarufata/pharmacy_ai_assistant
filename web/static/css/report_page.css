@@ -1,0 +1,108 @@
+
+.report-page {
+    display: grid;
+    gap: 20px;
+    color: #26352f;
+    padding: 8px 0 24px;
+}
+.report-page [hidden] { display: none !important; }
+.rp-heading h2 { color: #254d3b; margin: 0 0 6px; }
+.rp-heading p { color: #64748b; }
+.rp-panel {
+    background: white;
+    border: 1px solid #e1e7e3;
+    border-radius: 12px;
+    padding: 20px;
+    min-width: 0;
+}
+.rp-panel h3 { color: #254d3b; margin: 0 0 16px; }
+.rp-periods, .rp-schedules, .rp-metrics, .rp-form {
+    display: grid;
+    gap: 14px;
+}
+.rp-periods { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.rp-schedules { grid-template-columns: 1fr 1fr; }
+.rp-form { grid-template-columns: 1fr 1fr auto; align-items: end; }
+.rp-metrics {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    margin: 18px 0;
+}
+.rp-periods button {
+    background: white;
+    color: #254d3b;
+    border: 1px solid #dce5df;
+    border-radius: 12px;
+    padding: 24px 16px;
+    text-align: left;
+}
+.rp-periods button:hover { background: #eef6f0; }
+.rp-periods strong { display: block; font-size: 17px; margin-bottom: 8px; }
+.rp-periods span, .rp-panel small { color: #64748b; font-size: 13px; }
+.rp-form label { display: grid; gap: 8px; font-weight: 600; }
+.report-page input, .report-page select {
+    background: white;
+    color: #26352f;
+    border: 1px solid #d8e0dc;
+    border-radius: 7px;
+    padding: 11px;
+    min-width: 0;
+}
+.report-page button, .rp-actions a {
+    border: 0;
+    border-radius: 7px;
+    padding: 10px 14px;
+    cursor: pointer;
+    font-weight: 600;
+    text-decoration: none;
+}
+.report-page button { background: #edf1ee; color: #34483d; }
+.report-page .rp-primary { background: #254d3b; color: white; }
+.report-page .rp-view { background: #e9f0fc; color: #315e9e; }
+.rp-pdf { background: #fce9e9; color: #b54747; }
+.rp-excel { background: #e5f2e9; color: #286344; }
+.rp-schedules > div, .rp-metrics > div {
+    background: #f5f8f6;
+    border: 1px solid #e1e9e3;
+    border-radius: 9px;
+    padding: 16px;
+}
+.rp-metrics strong {
+    display: block;
+    font-size: 21px;
+    margin-top: 8px;
+    color: #254d3b;
+    overflow-wrap: anywhere;
+}
+.rp-toolbar, .rp-filters, .rp-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+.rp-toolbar { justify-content: space-between; margin-bottom: 14px; }
+.rp-toolbar h3 { margin: 0; }
+.rp-filters { margin-bottom: 16px; }
+.rp-filters input { flex: 1; }
+.rp-table-wrap { overflow-x: auto; margin-bottom: 16px; }
+.rp-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.rp-table th { background: #f1f4f2; color: #46574d; text-align: left; }
+.rp-table td, .rp-table th { padding: 13px 11px; border-bottom: 1px solid #e8ece9; }
+.rp-table td small { display: block; margin-top: 5px; }
+.rp-notice, .rp-success, .rp-error {
+    padding: 12px;
+    border-radius: 7px;
+    font-size: 13px;
+    line-height: 1.5;
+}
+.rp-notice { background: #f8f5e9; color: #79612c; }
+.rp-success { background: #e5f2e9; color: #286344; }
+.rp-error { background: #fce9e9; color: #b54747; }
+#rpMessage:empty { display: none; }
+.report-page button:disabled { opacity: .55; cursor: not-allowed; }
+@media (max-width: 900px) {
+    .rp-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .rp-form { grid-template-columns: 1fr 1fr; }
+}
+@media (max-width: 600px) {
+    .rp-periods, .rp-form, .rp-schedules { grid-template-columns: 1fr; }
+}

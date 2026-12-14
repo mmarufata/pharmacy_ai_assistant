@@ -1,0 +1,620 @@
+
+#staffMenu[hidden] {
+    display: none !important;
+}
+
+.staff-page {
+    color: #254d3b;
+    padding: 8px 0;
+}
+
+.staff-heading,
+.staff-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 15px;
+    flex-wrap: wrap;
+}
+
+.staff-heading {
+    margin-bottom: 24px;
+}
+
+.staff-heading h2 {
+    margin: 0 0 8px;
+    font-size: 25px;
+}
+
+.staff-heading p {
+    margin: 0;
+    color: #718375;
+}
+
+.staff-stats {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 18px;
+    margin-bottom: 24px;
+}
+
+.staff-stats > div,
+.staff-panel {
+    background: white;
+    border: 1px solid #dce5dc;
+    border-radius: 14px;
+    padding: 22px;
+    box-shadow: 0 4px 16px rgba(37,77,59,.04);
+}
+
+.staff-stats span {
+    display: block;
+    color: #718375;
+    font-size: 13px;
+}
+
+.staff-stats strong {
+    display: block;
+    font-size: 30px;
+    margin-top: 12px;
+}
+
+.staff-toolbar {
+    margin-bottom: 20px;
+}
+
+.staff-toolbar h3 {
+    margin-right: auto;
+}
+
+.staff-page input,
+.staff-page select {
+    border: 1px solid #dce5dc;
+    border-radius: 8px;
+    padding: 11px 13px;
+    background: white;
+    color: #254d3b;
+    font: inherit;
+}
+
+.staff-table-wrap {
+    overflow-x: auto;
+}
+
+.staff-table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+.staff-table th,
+.staff-table td {
+    padding: 15px 12px;
+    text-align: left;
+    border-bottom: 1px solid #e5eee2;
+    white-space: nowrap;
+}
+
+.staff-table th {
+    background: #f4f7f3;
+    color: #718375;
+    font-size: 12px;
+}
+
+.staff-table td small {
+    display: block;
+    margin-top: 5px;
+    color: #718375;
+}
+
+.staff-primary,
+.staff-secondary {
+    border: 0;
+    border-radius: 8px;
+    padding: 11px 15px;
+    cursor: pointer;
+    font-weight: 600;
+}
+
+.staff-primary {
+    background: #254d3b;
+    color: white;
+}
+
+.staff-secondary {
+    background: #edf3e9;
+    color: #254d3b;
+}
+
+.staff-page button:disabled {
+    opacity: .5;
+    cursor: wait;
+}
+
+.staff-badge {
+    padding: 6px 10px;
+    border-radius: 20px;
+    font-size: 12px;
+}
+
+.staff-badge.active {
+    background: #e5eee2;
+    color: #38684d;
+}
+
+.staff-badge.inactive {
+    background: #fce9e9;
+    color: #b54747;
+}
+
+.staff-dialog {
+    border: 1px solid #dce5dc;
+    border-radius: 18px;
+    width: min(460px, 90vw);
+    max-height: 90vh;
+    overflow-y: auto;
+    padding: 28px;
+    color: #254d3b;
+    background: white;
+}
+
+.staff-dialog::backdrop {
+    background: rgba(25,50,38,.35);
+}
+
+.staff-dialog form {
+    display: grid;
+    gap: 15px;
+}
+
+.staff-dialog label {
+    display: grid;
+    gap: 7px;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.staff-form-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+}
+
+.staff-error,
+#staffFormError {
+    color: #b54747;
+}
+
+.staff-success {
+    color: #38684d;
+    margin-bottom: 12px;
+}
+
+@media (max-width: 760px) {
+    .staff-stats {
+        grid-template-columns: 1fr;
+    }
+}
+
+
+/* STAFF DESIGN FIX V2 */
+
+/* Center personnel dialog */
+
+#staffDialog.staff-dialog {
+    position: fixed !important;
+    inset: 0 !important;
+    margin: auto !important;
+    width: min(460px, calc(100vw - 32px));
+    max-height: 88vh;
+    height: fit-content;
+    box-sizing: border-box;
+    padding: 28px;
+    border-radius: 18px;
+    box-shadow: 0 20px 65px rgba(25,50,38,.22);
+}
+
+#staffDialog::backdrop {
+    background: rgba(25,50,38,.40);
+    backdrop-filter: blur(2px);
+}
+
+#staffDialog input,
+#staffDialog select {
+    width: 100%;
+    min-height: 44px;
+    box-sizing: border-box;
+}
+
+/* Edit button - blue */
+
+.staff-table button[data-edit] {
+    background: #e8effa !important;
+    color: #315e9e !important;
+    border: 1px solid #d4e0f2 !important;
+}
+
+.staff-table button[data-edit]:hover {
+    background: #d4e0f2 !important;
+}
+
+/* Deactivate button - red */
+
+.staff-table button[data-status] {
+    background: #fce8e8 !important;
+    color: #b54747 !important;
+    border: 1px solid #f1cccc !important;
+}
+
+.staff-table button[data-status]:hover {
+    background: #f6d3d3 !important;
+}
+
+/* Activate button - green */
+
+.staff-table tr:has(.staff-badge.inactive)
+button[data-status] {
+    background: #e4f2e5 !important;
+    color: #38684d !important;
+    border-color: #c8dfca !important;
+}
+
+.staff-table tr:has(.staff-badge.inactive)
+button[data-status]:hover {
+    background: #cfe6d1 !important;
+}
+
+/* Button sizing */
+
+.staff-table button {
+    min-height: 36px;
+    padding: 9px 14px;
+    border-radius: 8px;
+    transition: background .2s ease;
+}
+
+.staff-primary:hover {
+    background: #38684d;
+}
+
+#staffClose {
+    background: #edf0ed;
+    color: #526257;
+}
+
+#staffSave {
+    min-width: 100px;
+}
+
+#staffMessage {
+    font-size: 14px;
+    margin-bottom: 15px;
+}
+
+
+
+/* PRESCRIPTION STAFF TRACKING */
+
+#rxStaffFilter[hidden] {
+    display: none !important;
+}
+
+#rxStaffFilter {
+    min-height: 42px;
+    border: 1px solid #dce5dc;
+    border-radius: 8px;
+    padding: 10px 12px;
+    background: #ffffff;
+    color: #254d3b;
+}
+
+.rx-staff-name {
+    display: inline-block;
+    padding: 6px 10px;
+    background: #e5eee2;
+    color: #38684d;
+    border-radius: 7px;
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.rx-staff-detail {
+    background: #f0f5ed;
+    border: 1px solid #dce5dc;
+    border-radius: 9px;
+    padding: 14px;
+    margin: 12px 0 18px;
+    color: #254d3b;
+}
+
+
+
+/* PRESCRIPTION COLOR DESIGN V2 */
+
+/* Neutral text and table headers */
+
+.prescription-page {
+    color: #334155;
+}
+
+.prescription-page .products-table th {
+    background: #f1f4f8 !important;
+    color: #475569 !important;
+    border-bottom: 1px solid #e2e8f0 !important;
+    font-weight: 600;
+}
+
+.prescription-page .products-table td {
+    color: #334155;
+    border-bottom-color: #e9edf2;
+}
+
+.prescription-page .products-table tbody tr:hover {
+    background: #f8fafc;
+}
+
+/* Staff identity - blue */
+
+.prescription-page .rx-staff-name {
+    background: #e8effa !important;
+    color: #315e9e !important;
+    border: 1px solid #d4e0f2;
+    border-radius: 6px;
+}
+
+/* Prescription details - blue */
+
+.prescription-page button[data-rx-action="details"] {
+    background: #e8effa !important;
+    color: #315e9e !important;
+    border: 1px solid #d4e0f2 !important;
+}
+
+.prescription-page button[data-rx-action="details"]:hover {
+    background: #d4e0f2 !important;
+}
+
+/* Completed - green */
+
+.prescription-page .rx-completed {
+    background: #dcfce7 !important;
+    color: #15803d !important;
+}
+
+/* Pending - amber */
+
+.prescription-page .rx-pending {
+    background: #fff3dc !important;
+    color: #b7791f !important;
+}
+
+/* Cancelled - red */
+
+.prescription-page .rx-cancelled {
+    background: #fce8e8 !important;
+    color: #b54747 !important;
+}
+
+/* Complete and cancel actions */
+
+.prescription-page button[data-rx-action="complete"] {
+    background: #dcfce7 !important;
+    color: #15803d !important;
+    border: 1px solid #bbebcc !important;
+}
+
+.prescription-page button[data-rx-action="cancel"],
+.prescription-page .rx-remove {
+    background: #fce8e8 !important;
+    color: #b54747 !important;
+    border: 1px solid #f1cccc !important;
+}
+
+/* Add medicine - blue */
+
+#rxAddItem {
+    background: #e8effa !important;
+    color: #315e9e !important;
+    border: 1px solid #d4e0f2 !important;
+}
+
+/* Main save button */
+
+#rxSave {
+    background: #254d3b !important;
+    color: #ffffff !important;
+}
+
+/* Neutral form fields */
+
+.prescription-page input,
+.prescription-page select {
+    background: #ffffff !important;
+    border: 1px solid #dbe2ea !important;
+    color: #334155 !important;
+}
+
+/* Summary area */
+
+.prescription-page .rx-summary {
+    background: #f1f4f8 !important;
+    color: #334155 !important;
+    border-radius: 10px;
+    padding: 16px;
+}
+
+/* Staff information in details */
+
+.prescription-page .rx-staff-detail {
+    background: #eef3fb !important;
+    color: #315e9e !important;
+    border-color: #d4e0f2 !important;
+}
+
+/* History filters in one row */
+
+.prescription-page .rx-grid:has(#rxSearch) {
+    display: grid !important;
+    grid-template-columns: 2fr 1fr 1fr !important;
+    gap: 12px;
+    align-items: center;
+}
+
+.prescription-page .rx-grid:has(#rxStaffFilter[hidden]) {
+    grid-template-columns: 2fr 1fr !important;
+}
+
+@media (max-width: 900px) {
+    .prescription-page .rx-grid:has(#rxSearch) {
+        grid-template-columns: 1fr !important;
+    }
+}
+
+
+
+/* PRESCRIPTION INLINE DETAILS */
+
+#rxHistory > tr.rx-inline-detail > td {
+    padding: 14px !important;
+    background: #f5f8fc !important;
+    border-bottom: 1px solid #dbe5f0 !important;
+    white-space: normal !important;
+}
+
+.rx-inline-panel {
+    background: #ffffff;
+    border: 1px solid #d4e0f2;
+    border-left: 4px solid #6386b5;
+    border-radius: 10px;
+    padding: 20px;
+    text-align: left;
+}
+
+.rx-inline-panel h3 {
+    color: #315e9e !important;
+    font-size: 16px;
+    margin: 0 0 14px;
+}
+
+.rx-inline-panel .products-table {
+    width: 100%;
+    min-width: 520px;
+}
+
+.rx-inline-panel .products-table th {
+    background: #eef3f9 !important;
+}
+
+.rx-inline-panel .rx-table-wrap {
+    overflow-x: auto;
+}
+
+.prescription-page button.rx-detail-open {
+    background: #315e9e !important;
+    color: #ffffff !important;
+    border-color: #315e9e !important;
+}
+
+#rxDetails[hidden] {
+    display: none !important;
+}
+
+
+
+/* STAFF CONFIRM DESIGN */
+
+.staff-confirm-dialog {
+    position: fixed !important;
+    inset: 0 !important;
+    margin: auto !important;
+    width: min(440px, calc(100vw - 32px));
+    height: fit-content;
+    max-height: 88vh;
+    overflow-y: auto;
+    box-sizing: border-box;
+    padding: 30px;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 18px;
+    box-shadow: 0 20px 65px rgba(25,50,38,.22);
+    text-align: center;
+    color: #334155;
+}
+
+.staff-confirm-dialog::backdrop {
+    background: rgba(25,50,38,.40);
+    backdrop-filter: blur(2px);
+}
+
+.staff-confirm-icon {
+    width: 58px;
+    height: 58px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    margin: 0 auto 18px;
+    font-size: 28px;
+    font-weight: 700;
+}
+
+.staff-confirm-icon.danger {
+    background: #fce8e8;
+    color: #b54747;
+}
+
+.staff-confirm-icon.positive {
+    background: #dcfce7;
+    color: #15803d;
+}
+
+.staff-confirm-dialog h2 {
+    margin: 0 0 16px;
+    color: #334155;
+    font-size: 22px;
+}
+
+.staff-confirm-description {
+    line-height: 1.6;
+    font-size: 14px;
+}
+
+.staff-confirm-note {
+    font-size: 13px;
+    color: #718096;
+    line-height: 1.6;
+    margin: 14px 0 24px;
+}
+
+.staff-confirm-actions {
+    display: flex;
+    gap: 12px;
+}
+
+.staff-confirm-actions button {
+    flex: 1;
+    min-height: 44px;
+    border: 0;
+    border-radius: 9px;
+    cursor: pointer;
+    font-weight: 600;
+}
+
+.staff-confirm-cancel {
+    background: #f1f4f8;
+    color: #475569;
+}
+
+.staff-confirm-accept.danger {
+    background: #b54747;
+    color: #ffffff;
+}
+
+.staff-confirm-accept.positive {
+    background: #254d3b;
+    color: #ffffff;
+}
+
+.staff-confirm-actions button:hover {
+    filter: brightness(.94);
+}
+

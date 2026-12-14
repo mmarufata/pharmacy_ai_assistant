@@ -1,0 +1,172 @@
+
+.report-settings-panel {
+    background: #fff;
+    border: 1px solid #e1e7e3;
+    border-radius: 12px;
+    padding: 24px;
+    margin: 20px 0;
+    color: #26352f;
+}
+
+.report-settings-panel h3 {
+    color: #254d3b;
+    margin: 0 0 12px;
+}
+
+.rs-description {
+    font-size: 13px;
+    color: #64748b;
+    margin: 10px 0 16px;
+}
+
+.rs-option {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+    padding: 18px 0;
+    border-bottom: 1px solid #e8ece9;
+}
+
+.rs-option strong,
+.rs-option small {
+    display: block;
+}
+
+.rs-option small {
+    color: #64748b;
+    margin-top: 6px;
+}
+
+.rs-option input[type="checkbox"] {
+    appearance: none;
+    width: 44px;
+    height: 24px;
+    border-radius: 20px;
+    background: #cbd5d1;
+    cursor: pointer;
+    position: relative;
+    flex-shrink: 0;
+}
+
+.rs-option input[type="checkbox"]::after {
+    content: "";
+    position: absolute;
+    width: 18px;
+    height: 18px;
+    top: 3px;
+    left: 3px;
+    background: white;
+    border-radius: 50%;
+    transition: transform .15s;
+}
+
+.rs-option input[type="checkbox"]:checked {
+    background: #438b68;
+}
+
+.rs-option input[type="checkbox"]:checked::after {
+    transform: translateX(20px);
+}
+
+.rs-option input:focus-visible {
+    outline: 2px solid #254d3b;
+    outline-offset: 3px;
+}
+
+.rs-notice {
+    background: #f8f5e9;
+    color: #79612c;
+    padding: 12px;
+    border-radius: 7px;
+    font-size: 13px;
+}
+
+#rsSave {
+    background: #254d3b;
+    color: white;
+    border: 0;
+    border-radius: 8px;
+    padding: 12px 18px;
+    font-weight: 600;
+    cursor: pointer;
+    margin-top: 12px;
+}
+
+#rsSave:disabled {
+    opacity: .55;
+    cursor: not-allowed;
+}
+
+#rsMessage {
+    margin-top: 12px;
+    font-size: 13px;
+}
+
+.rs-success { color: #286344; }
+.rs-error { color: #b54747; }
+
+
+/* Settings layout refinement */
+
+.report-settings-panel {
+    grid-column: 1 / -1;
+    width: 100%;
+    box-sizing: border-box;
+    margin: 0;
+}
+
+.report-settings-panel .settings-card-header {
+    margin-bottom: 18px;
+}
+
+.report-settings-panel .settings-card-header h3 {
+    margin: 0;
+}
+
+.rs-options-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px;
+    margin: 18px 0;
+}
+
+.rs-option {
+    border: 1px solid #e1e7e3;
+    border-radius: 9px;
+    padding: 18px;
+    margin: 0;
+    background: #f8faf8;
+}
+
+.rs-option strong {
+    font-size: 14px;
+    color: #254d3b;
+}
+
+.rs-option small {
+    font-size: 12px;
+}
+
+#rsSave {
+    display: block;
+    width: 100%;
+    min-height: 42px;
+    background: linear-gradient(
+        90deg, #254d3b, #35664d
+    );
+}
+
+#rsSave:hover:not(:disabled) {
+    background: #35664d;
+}
+
+.rs-notice {
+    margin: 14px 0;
+}
+
+@media (max-width: 768px) {
+    .rs-options-grid {
+        grid-template-columns: 1fr;
+    }
+}

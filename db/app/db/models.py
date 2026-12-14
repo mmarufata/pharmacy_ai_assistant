@@ -15,6 +15,7 @@ from datetime import date, datetime
 from decimal import Decimal
 
 from sqlalchemy import (
+    Boolean, true,
     CheckConstraint, Date, DateTime, ForeignKey, Index, Integer, Numeric, String, Text,
     UniqueConstraint, func,
 )
@@ -25,6 +26,12 @@ Money = Numeric(12, 2)
 
 class Base(DeclarativeBase):
     pass
+
+
+from datetime import datetime as staff_datetime
+from sqlalchemy import Boolean as staff_Boolean
+from sqlalchemy import DateTime as staff_DateTime
+from sqlalchemy import text as staff_sql_text
 
 
 class User(Base):
@@ -39,6 +46,24 @@ class User(Base):
     email: Mapped[str] = mapped_column(String(255), unique=True)
     password_hash: Mapped[str] = mapped_column(String(255))  # düz metin parola ASLA tutulmaz
     role: Mapped[str] = mapped_column(String(20))
+
+    is_active: Mapped[bool] = mapped_column(
+        staff_Boolean,
+        nullable=False,
+        server_default=staff_sql_text("TRUE")
+    )
+
+    created_at: Mapped[staff_datetime | None] = mapped_column(
+        staff_DateTime(timezone=True),
+        nullable=True,
+        server_default=staff_sql_text("CURRENT_TIMESTAMP")
+    )
+
+    deactivated_at: Mapped[staff_datetime | None] = mapped_column(
+        staff_DateTime(timezone=True),
+        nullable=True
+    )
+
 
 
 class Supplier(Base):
@@ -57,6 +82,15 @@ class Product(Base):
         CheckConstraint("stock_quantity >= 0", name="ck_products_stock_nonneg"),
         CheckConstraint("price >= 0", name="ck_products_price_nonneg"),
         CheckConstraint("min_stock_level >= 0", name="ck_products_min_stock_nonneg"),
+        CheckConstraint(
+            "(is_active = TRUE AND deleted_at IS NULL) OR "
+            "(is_active = FALSE AND deleted_at IS NOT NULL)",
+            name="ck_products_soft_delete_state",
+        ),
+        CheckConstraint(
+            "is_active = TRUE OR stock_quantity = 0",
+            name="ck_products_inactive_stock_zero",
+        ),
     )
 
     product_id: Mapped[int] = mapped_column(primary_key=True)
@@ -64,12 +98,24 @@ class Product(Base):
     barcode: Mapped[str] = mapped_column(String(32), unique=True)  # başında sıfır olabilir -> metin
     category: Mapped[str] = mapped_column(String(80))
     stock_quantity: Mapped[int] = mapped_column(Integer, default=0)
-    min_stock_level: Mapped[int] = mapped_column(Integer, default=10)  # ER'ye EKLENDİ (kritik stok için)
+    min_stock_level: Mapped[int] = mapped_column(Integer)  # ER'ye EKLENDİ (kritik stok için)
     price: Mapped[Decimal] = mapped_column(Money)
     expiry_date: Mapped[date | None] = mapped_column(Date)
     supplier_id: Mapped[int | None] = mapped_column(ForeignKey("suppliers.supplier_id"))
 
+    is_active: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, server_default=true()
+    )
+    deleted_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+
     supplier: Mapped[Supplier | None] = relationship(back_populates="products")
+
+
+from datetime import datetime
+from sqlalchemy import DateTime
+from sqlalchemy import text as customer_sql_text
 
 
 class Customer(Base):
@@ -82,6 +128,14 @@ class Customer(Base):
     first_name: Mapped[str] = mapped_column(String(80))
     last_name: Mapped[str] = mapped_column(String(80))
     insurance_status: Mapped[str] = mapped_column(String(20), default="none")
+
+    phone: Mapped[str | None] = mapped_column(String(11))
+    email: Mapped[str | None] = mapped_column(String(254))
+    notes: Mapped[str | None] = mapped_column(String(500))
+    created_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True),
+        server_default=customer_sql_text("CURRENT_TIMESTAMP")
+    )
 
 
 class Sale(Base):

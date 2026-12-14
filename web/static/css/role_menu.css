@@ -1,0 +1,5 @@
+
+.sidebar .menu [hidden],
+.sidebar .menu .role-menu-denied {
+    display: none !important;
+}

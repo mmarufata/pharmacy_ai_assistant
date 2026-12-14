@@ -1,0 +1,775 @@
+
+/* =========================================
+   ECZANEAI CORPORATE DESIGN SYSTEM
+   ========================================= */
+
+:root {
+    --brand-primary: #254d3b;
+    --brand-secondary: #38684d;
+    --brand-accent: #96c95c;
+    --brand-light: #e5eee5;
+    --brand-background: #f0f5ef;
+    --brand-surface: #ffffff;
+    --brand-text: #203d30;
+    --brand-muted: #718375;
+    --brand-border: #dce5dc;
+    --brand-danger: #b54747;
+    --brand-warning: #a97828;
+    --brand-radius: 14px;
+    --brand-shadow: 0 5px 20px rgba(37,77,59,.055);
+}
+
+/* TYPOGRAPHY */
+
+body {
+    font-family: "Inter", "Segoe UI", Arial, sans-serif;
+    background: var(--brand-background);
+    color: var(--brand-text);
+}
+
+button, input, select, textarea {
+    font-family: inherit;
+}
+
+.dashboard,
+.main-content,
+#extraPage {
+    background: var(--brand-background);
+}
+
+/* SIDEBAR */
+
+.dashboard .sidebar {
+    background: linear-gradient(
+        165deg, #254d3b, #1e4031
+    );
+    color: white;
+    border-right: 1px solid #315641;
+}
+
+.sidebar .logo {
+    color: #ffffff;
+    font-weight: 750;
+    letter-spacing: -.7px;
+}
+
+.sidebar .logo-light {
+    color: #b9dc96;
+}
+
+.sidebar .logo-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 42px;
+    height: 42px;
+    flex-shrink: 0;
+    border-radius: 12px;
+    background: transparent;
+}
+
+.sidebar .logo-icon svg {
+    width: 100%;
+    height: 100%;
+}
+
+.sidebar .menu .menu-item {
+    color: #d6e5d9;
+    border-radius: 9px;
+    font-weight: 500;
+    transition: background .18s ease;
+}
+
+.sidebar .menu .menu-item span {
+    color: #b9d0bb;
+}
+
+.sidebar .menu .menu-item:hover {
+    color: #ffffff;
+    background: rgba(255,255,255,.08);
+}
+
+.sidebar .menu .menu-item.active {
+    background: #416b50;
+    color: #ffffff;
+    box-shadow: inset 3px 0 #b9dc96;
+}
+
+.sidebar .menu .menu-item.active span {
+    color: #c9e6b0;
+}
+
+.sidebar .help-card {
+    background: rgba(255,255,255,.07);
+    border: 1px solid rgba(255,255,255,.12);
+    border-radius: 14px;
+    color: #ffffff;
+    box-shadow: none;
+}
+
+.sidebar .help-card h4 {
+    color: #ffffff;
+}
+
+.sidebar .help-card p {
+    color: #c4d8c8;
+}
+
+.sidebar .help-icon {
+    background: #416b50;
+    color: #b9dc96;
+}
+
+/* TOP BAR */
+
+.topbar {
+    background: #ffffff;
+    border: 1px solid var(--brand-border);
+    border-radius: var(--brand-radius);
+    padding: 18px 22px;
+    box-shadow: var(--brand-shadow);
+}
+
+.topbar .welcome h2 {
+    color: var(--brand-text);
+    letter-spacing: -.5px;
+}
+
+.topbar .search-box {
+    background: #f5f8f4;
+    border: 1px solid var(--brand-border);
+    border-radius: 9px;
+}
+
+.topbar .notification {
+    background: var(--brand-light);
+    color: var(--brand-primary);
+    border-radius: 9px;
+}
+
+.topbar .profile-avatar {
+    background: var(--brand-primary);
+    color: white;
+}
+
+/* CARDS AND PANELS */
+
+.dashboard .stat-card,
+.dashboard .panel,
+.dashboard .sales-panel,
+.dashboard .products-panel,
+.dashboard .product-summary-card,
+.dashboard .products-table-container,
+.dashboard .sales-form-panel,
+.dashboard .daily-stat-card,
+.dashboard .analytics-page .analytics-stat-card,
+.dashboard .analytics-page .analytics-card,
+.dashboard .analytics-page .report-card,
+.dashboard .analytics-page .content-card,
+.dashboard .settings-page .settings-card,
+.dashboard .settings-page .settings-system-card,
+.dashboard .prescription-page .rx-stat,
+.dashboard .prescription-page .rx-panel,
+.dashboard .ai-chat-container {
+    background: var(--brand-surface);
+    border: 1px solid var(--brand-border);
+    border-radius: var(--brand-radius);
+    box-shadow: var(--brand-shadow);
+}
+
+.dashboard .stat-label {
+    color: var(--brand-muted);
+    font-weight: 600;
+    letter-spacing: .4px;
+}
+
+.dashboard .stat-card h2,
+.dashboard .product-summary-card h2,
+.dashboard .sales-total h2,
+.dashboard .summary-items h3 {
+    color: var(--brand-primary);
+    letter-spacing: -.6px;
+}
+
+.stat-icon.green {
+    background: #e5eee5;
+    color: #38684d;
+}
+
+.stat-icon.blue {
+    background: #e2edf0;
+    color: #427483;
+}
+
+.stat-icon.orange {
+    background: #f9ede1;
+    color: #b16b35;
+}
+
+.dashboard .stat-change {
+    color: #38684d;
+}
+
+.dashboard .stat-warning {
+    color: #a97828;
+}
+
+.dashboard .panel-header h3,
+.dashboard .products-header h2,
+.dashboard .sales-form-panel h3,
+.dashboard .settings-card-header h3,
+.dashboard .analytics-page .content-card h3 {
+    color: var(--brand-text);
+    letter-spacing: -.35px;
+}
+
+.dashboard .products-header p,
+.dashboard .panel-header p,
+.dashboard .settings-card-header p {
+    color: var(--brand-muted);
+}
+
+/* TABLES */
+
+.dashboard table {
+    font-family: inherit;
+    color: var(--brand-text);
+}
+
+.dashboard table thead th,
+.dashboard .products-table thead th {
+    background: #edf3eb;
+    color: #48634e;
+    border-bottom: 1px solid var(--brand-border);
+    font-weight: 650;
+}
+
+.dashboard table tbody td {
+    border-bottom-color: #e8eee6;
+}
+
+.dashboard table tbody tr:hover {
+    background: #f5f8f3;
+}
+
+/* FORMS */
+
+.dashboard input:not([type="checkbox"]):not([type="radio"]),
+.dashboard select,
+.dashboard textarea {
+    background-color: #f8faf7;
+    border-color: var(--brand-border);
+    color: var(--brand-text);
+    border-radius: 9px;
+}
+
+.dashboard input:focus,
+.dashboard select:focus,
+.dashboard textarea:focus {
+    border-color: #80a76b;
+    box-shadow: 0 0 0 3px rgba(128,167,107,.15);
+    outline: none;
+}
+
+.dashboard label {
+    color: #405b47;
+    font-weight: 600;
+}
+
+/* PRIMARY BUTTONS */
+
+.dashboard .add-product-btn,
+.dashboard #addCustomerBtn,
+.dashboard #addProductForm button[type="submit"],
+.dashboard #salesForm button[type="submit"],
+.dashboard #saveCustomerBtn,
+.dashboard .settings-save-btn,
+.dashboard #rangeReportPanel #generateRangeReport,
+.dashboard .prescription-page #rxSave,
+.dashboard .ai-chat-form button,
+.dashboard .ai-assistant-btn {
+    background: linear-gradient(
+        110deg, #254d3b, #38684d
+    );
+    color: #ffffff;
+    border: 1px solid transparent;
+    border-radius: 9px;
+    font-weight: 600;
+    box-shadow: 0 3px 9px rgba(37,77,59,.10);
+}
+
+.dashboard .add-product-btn:hover,
+.dashboard #addCustomerBtn:hover,
+.dashboard #addProductForm button[type="submit"]:hover,
+.dashboard #salesForm button[type="submit"]:hover,
+.dashboard #saveCustomerBtn:hover,
+.dashboard .settings-save-btn:hover,
+.dashboard #rangeReportPanel #generateRangeReport:hover,
+.dashboard .prescription-page #rxSave:hover:not(:disabled),
+.dashboard .ai-chat-form button:hover,
+.dashboard .ai-assistant-btn:hover {
+    background: #1e4031;
+    color: white;
+}
+
+/* SECONDARY BUTTONS */
+
+.dashboard #productsTableBody .edit-product-btn,
+.dashboard .edit-customer-btn,
+.dashboard .customer-history-btn,
+.dashboard .prescription-page #rxAddItem,
+.dashboard .prescription-page button[data-rx-action="details"],
+.dashboard .view-all {
+    background: #e5eee5;
+    color: #254d3b;
+    border: 1px solid #d6e4d4;
+    border-radius: 8px;
+    font-weight: 600;
+}
+
+.dashboard #productsTableBody .edit-product-btn:hover,
+.dashboard .edit-customer-btn:hover,
+.dashboard .customer-history-btn:hover,
+.dashboard .prescription-page #rxAddItem:hover:not(:disabled),
+.dashboard .prescription-page button[data-rx-action="details"]:hover {
+    background: #d5e5d0;
+    color: #254d3b;
+}
+
+/* DESTRUCTIVE ACTIONS */
+
+.dashboard #productsTableBody .delete-product-btn,
+.dashboard .delete-customer-btn,
+.dashboard .sales-history-container .btn-danger,
+.dashboard .customer-confirm-delete-btn,
+.dashboard #confirmSaleRefund,
+.dashboard .prescription-page button[data-rx-action="cancel"],
+.dashboard .prescription-page .rx-remove {
+    background: #b54747;
+    color: #ffffff;
+    border-color: #b54747;
+    border-radius: 8px;
+}
+
+.dashboard #productsTableBody .delete-product-btn:hover,
+.dashboard .delete-customer-btn:hover,
+.dashboard .sales-history-container .btn-danger:hover:not(:disabled),
+.dashboard .customer-confirm-delete-btn:hover,
+.dashboard #confirmSaleRefund:hover,
+.dashboard .prescription-page button[data-rx-action="cancel"]:hover {
+    background: #963737;
+    color: white;
+}
+
+/* MODALS */
+
+.product-modal-content,
+.customer-modal-content,
+.customer-delete-content,
+.rx-confirm-modal {
+    background: #ffffff;
+    border: 1px solid var(--brand-border);
+    border-radius: 18px;
+    box-shadow: 0 24px 65px rgba(32,61,48,.18);
+}
+
+#cancelProductBtn,
+.customer-cancel-btn,
+#cancelSaleRefund,
+.rx-confirm-cancel {
+    background: #edf2eb;
+    color: #405b47;
+    border-radius: 9px;
+}
+
+.rx-confirm-green .rx-confirm-accept {
+    background: #254d3b;
+    color: white;
+}
+
+/* AI ASSISTANT */
+
+.dashboard #dashboardAICard.dashboard-ai-banner,
+.dashboard #dashboardAI.dashboard-ai-card {
+    background: linear-gradient(
+        125deg, #254d3b, #38684d
+    );
+    color: white;
+    border: 1px solid #416b50;
+    border-radius: 18px;
+    box-shadow: var(--brand-shadow);
+}
+
+.dashboard #dashboardAICard h2,
+.dashboard #dashboardAI h2 {
+    color: #ffffff;
+}
+
+.dashboard #dashboardAICard .dashboard-ai-label,
+.dashboard #dashboardAI .dashboard-ai-label,
+.dashboard #dashboardAICard .dashboard-ai-description,
+.dashboard #dashboardAI .dashboard-ai-new-description {
+    color: #d4e6d3;
+}
+
+.dashboard #dashboardAICard .dashboard-ai-feature,
+.dashboard #dashboardAI .dashboard-ai-new-feature {
+    background: rgba(255,255,255,.09);
+    border-color: rgba(255,255,255,.12);
+}
+
+.dashboard #dashboardAICard .dashboard-ai-feature strong,
+.dashboard #dashboardAI .dashboard-ai-new-feature strong {
+    color: #ffffff;
+}
+
+.dashboard #dashboardAICard .dashboard-ai-feature small,
+.dashboard #dashboardAI .dashboard-ai-new-feature small {
+    color: #c7ddc7;
+}
+
+.dashboard #dashboardAIButton,
+.dashboard #openAIAssistant {
+    background: #b9dc96;
+    color: #254d3b;
+    border-radius: 9px;
+}
+
+.dashboard .ai-avatar {
+    background: #254d3b;
+    color: white;
+}
+
+.dashboard .assistant-message {
+    background: #edf3eb;
+    color: #203d30;
+}
+
+.dashboard .user-message {
+    background: #254d3b;
+    color: #ffffff;
+}
+
+.dashboard .ai-suggestion {
+    background: #f3f7f1;
+    color: #38684d;
+    border-color: #dce5dc;
+}
+
+/* SALES CHART */
+
+.dashboard .bar-sales {
+    background: #38684d;
+}
+
+.dashboard .bar-units {
+    background: #a9c997;
+}
+
+/* SETTINGS */
+
+.dashboard .settings-icon {
+    background: #e5eee5;
+    color: #254d3b;
+}
+
+/* ACCESSIBILITY */
+
+.dashboard button:focus-visible,
+.dashboard a:focus-visible {
+    outline: 3px solid #96c95c;
+    outline-offset: 3px;
+}
+
+.dashboard button:disabled {
+    opacity: .55;
+    cursor: not-allowed;
+}
+
+@media (max-width: 768px) {
+    .topbar {
+        padding: 12px 15px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .dashboard * {
+        transition: none !important;
+    }
+}
+
+
+/* LIGHT CORPORATE THEME V2 */
+
+:root {
+    --brand-primary: #254d3b;
+    --brand-secondary: #789b80;
+    --brand-light: #e5eee2;
+    --brand-background: #f4f7f3;
+}
+
+body, .dashboard, .main-content {
+    background: #f4f7f3 !important;
+}
+
+.sidebar {
+    background: #ffffff !important;
+    color: #254d3b !important;
+    border: 1px solid #dce5dc !important;
+    box-shadow: 0 4px 18px rgba(37,77,59,.04) !important;
+}
+
+.sidebar .logo {
+    color: #254d3b !important;
+}
+
+.sidebar .logo-light {
+    color: #789b80 !important;
+}
+
+.sidebar .menu .menu-item {
+    background: transparent !important;
+    color: #45634e !important;
+}
+
+.sidebar .menu .menu-item span {
+    color: #789b80 !important;
+}
+
+.sidebar .menu .menu-item:hover {
+    background: #f0f5ed !important;
+    color: #254d3b !important;
+}
+
+.sidebar .menu .menu-item.active {
+    background: #e0ecdc !important;
+    color: #254d3b !important;
+    border-left: 3px solid #789b80 !important;
+    font-weight: 600;
+}
+
+.sidebar .help-card {
+    background: #edf3e9 !important;
+    color: #254d3b !important;
+    border: 1px solid #dce5dc !important;
+}
+
+.sidebar .help-card * {
+    color: #45634e !important;
+}
+
+#dashboardAICard {
+    background: linear-gradient(
+        120deg, #edf4e9, #dce9d8
+    ) !important;
+    color: #254d3b !important;
+    border: 1px solid #d4e2d0 !important;
+    box-shadow: none !important;
+    padding: 22px !important;
+}
+
+#dashboardAICard h1,
+#dashboardAICard h2,
+#dashboardAICard h3,
+#dashboardAICard h4,
+#dashboardAICard strong,
+#dashboardAICard p,
+#dashboardAICard small,
+#dashboardAICard span {
+    color: #365641 !important;
+}
+
+#dashboardAICard button,
+#dashboardAICard a {
+    background: #254d3b !important;
+    color: #ffffff !important;
+    border-radius: 9px !important;
+}
+
+#dashboardAICard button *,
+#dashboardAICard a * {
+    color: #ffffff !important;
+}
+
+#dashboardAICard::before,
+#dashboardAICard::after {
+    opacity: .12 !important;
+}
+
+/* USER PROFILE */
+
+.topbar {
+    overflow: visible !important;
+}
+
+.user-profile {
+    position: relative;
+    flex-shrink: 0;
+}
+
+.profile-trigger {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    padding: 6px 10px;
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: 12px;
+    cursor: pointer;
+    font: inherit;
+    text-align: left;
+}
+
+.profile-trigger:hover,
+.profile-trigger[aria-expanded="true"] {
+    background: #edf3e9;
+    border-color: #dce5dc;
+}
+
+.topbar .profile-avatar {
+    width: 40px;
+    height: 40px;
+    background: #254d3b;
+    color: #ffffff;
+    flex-shrink: 0;
+    font-size: 13px;
+}
+
+.profile-identity {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.profile-identity strong {
+    color: #254d3b;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.profile-identity small {
+    color: #718375;
+    font-size: 11px;
+}
+
+.profile-chevron {
+    color: #789b80;
+    font-size: 18px;
+}
+
+.profile-dropdown {
+    position: absolute;
+    top: calc(100% + 10px);
+    right: 0;
+    width: 255px;
+    padding: 10px;
+    background: #ffffff;
+    border: 1px solid #dce5dc;
+    border-radius: 14px;
+    box-shadow: 0 12px 35px rgba(37,77,59,.14);
+    z-index: 1000;
+}
+
+.profile-dropdown[hidden] {
+    display: none !important;
+}
+
+.profile-dropdown-header {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    padding: 12px;
+    border-bottom: 1px solid #e5eee2;
+}
+
+.profile-dropdown-header strong {
+    color: #254d3b;
+    font-size: 14px;
+}
+
+.profile-dropdown-header span {
+    color: #718375;
+    font-size: 12px;
+    overflow-wrap: anywhere;
+}
+
+.profile-role-info {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 14px 12px;
+    color: #45634e;
+    font-size: 13px;
+}
+
+.profile-logout {
+    display: block;
+    width: 100%;
+    padding: 12px;
+    text-align: left;
+    border: 0;
+    border-radius: 8px;
+    background: #fcf0f0;
+    color: #b54747;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.profile-logout:hover {
+    background: #f6dddd;
+}
+
+.profile-logout:disabled {
+    opacity: .6;
+    cursor: wait;
+}
+
+@media (max-width: 768px) {
+    .profile-identity {
+        display: none;
+    }
+
+    .profile-trigger {
+        padding: 4px;
+    }
+}
+
+
+/* DASHBOARD AI LIGHT COLOR FIX */
+
+#dashboardAI.dashboard-ai-card {
+    background: linear-gradient(
+        120deg, #edf4e9, #dce9d8
+    ) !important;
+    color: #254d3b !important;
+    border: 1px solid #d4e2d0 !important;
+    box-shadow: none !important;
+    padding: 22px !important;
+}
+
+#dashboardAI h2,
+#dashboardAI p,
+#dashboardAI strong,
+#dashboardAI small,
+#dashboardAI span {
+    color: #365641 !important;
+}
+
+#dashboardAI .dashboard-ai-new-feature,
+#dashboardAI .dashboard-ai-icon,
+#dashboardAI .dashboard-ai-new-tag {
+    background: #f4f7f3 !important;
+    color: #254d3b !important;
+    border-color: #d4e2d0 !important;
+}
+
+#dashboardAI #openAIAssistant {
+    background: #254d3b !important;
+    color: #ffffff !important;
+}
+
+#dashboardAI::before,
+#dashboardAI::after {
+    opacity: .08 !important;
+}

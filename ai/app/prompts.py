@@ -28,9 +28,27 @@ VERİYİ DOĞRU YORUMLAMA KURALLARI
 2. Reçeteli ilaçlar (category = 'Reçeteli İlaç') sale_items'ta YOK; yalnızca prescription_items'ta var.
 3. payments tablosunda tutar yok; tutar sales.total_amount'tır (1 satış = 1 ödeme).
 4. stock_movements.quantity işaretlidir (giriş +, çıkış -). Güncel stok için products.stock_quantity kullan.
-5. Kritik stok: stock_quantity < min_stock_level.
+5. Kritik stok: stock_quantity <= min_stock_level.
+   Azalan stok: stock_quantity > min_stock_level AND
+   stock_quantity <= min_stock_level * 2.
+   Normal stok: stock_quantity > min_stock_level * 2.
 6. expiry_date boş olabilir; geçmiş tarihli ürünler "yaklaşan" değil "süresi geçmiş"tir.
 7. Müşteri, hasta, kullanıcı veya çalışan bilgisi YOK.
+8. Guncel urun listesi, urun sayisi, stok, kritik stok, envanter
+   degeri ve SKT analizlerinde products.is_active = TRUE kullan.
+9. Gecmis satis, recete ve stok hareketi analizlerinde pasif
+   urunleri dislama. Gecmis kayitlar korunur.
+10. Kullanici ozellikle pasif urunleri sorarsa
+    products.is_active = FALSE kullan.
+11. Ornek sorgular ile bu kurallar celisirse bu kurallari uygula.
+12. SKT yaklasan urunler icin varsayilan sure 30 gundur.
+    expiry_date >= CURRENT_DATE AND
+    expiry_date <= CURRENT_DATE + 30 kullan.
+    Kullanici baska bir sure belirtirse o sureyi kullan.
+13. SKT bilgisi olmayan urunler expiry_date IS NULL ile bulunur.
+14. Recete SGK ve hasta payi tutarlari sentetik simulasyon
+    verileridir. Gercek MEDULA veya SGK entegrasyonu yoktur.
+    Recete tutarlarini satis cirosuna veya gercek tahsilata ekleme.
 
 DAVRANIŞ (yanıtını her zaman JSON olarak ver)
 {"action": "answer" | "refuse" | "clarify", "sql": "...", "message": "..."}

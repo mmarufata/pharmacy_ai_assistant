@@ -31,3 +31,12 @@ __pycache__/
 
 # Integration virtual environment
 .venv_integration/
+/web/.session_secret
+
+
+# Integration backups and local test outputs
+*.bak_*
+/results/report_tests/
+/db/migration_backups/
+*.dump
+*.pgdump

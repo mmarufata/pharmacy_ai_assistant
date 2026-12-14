@@ -112,7 +112,24 @@ def get_database_statistics(user_id: int | None = None) -> dict:
         with get_ai_engine().connect() as conn:
             counts = {v: conn.exec_driver_sql(f'SELECT count(*) FROM "{v}"').scalar_one() for v in view_names()}
             lo, hi = conn.exec_driver_sql("SELECT min(sale_date), max(sale_date) FROM sales").one()
-            critical = conn.exec_driver_sql("SELECT count(*) FROM products WHERE stock_quantity < min_stock_level").scalar_one()
+            active = conn.exec_driver_sql("""
+                SELECT count(*)
+                FROM products
+                WHERE COALESCE(
+                    (to_jsonb(products)->>'is_active')::boolean,
+                    TRUE
+                )
+            """).scalar_one()
+
+            critical = conn.exec_driver_sql("""
+                SELECT count(*)
+                FROM products
+                WHERE COALESCE(
+                    (to_jsonb(products)->>'is_active')::boolean,
+                    TRUE
+                )
+                AND stock_quantity <= min_stock_level
+            """).scalar_one()
     except Exception:  # noqa: BLE001
         log_event("mcp_get_database_statistics_error", "hata", user_id)
         return {"status": "error", "message": SAFE_UNAVAILABLE}
@@ -123,4 +140,6 @@ def get_database_statistics(user_id: int | None = None) -> dict:
         "row_counts": counts,
         "sales_date_range": {"first": _json_safe(lo), "last": _json_safe(hi)},
         "critical_stock_product_count": critical,
+        "active_product_count": active,
+        "inactive_product_count": counts["products"] - active,
     }

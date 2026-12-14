@@ -1,0 +1,257 @@
+
+#historyMenu[hidden],
+.history-page [hidden] {
+    display: none !important;
+}
+
+.history-page {
+    color: #334155;
+    padding: 4px 0 24px;
+}
+
+.history-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 24px;
+}
+
+.history-heading h2 {
+    font-size: 26px;
+    color: #254d3b;
+    margin: 0 0 8px;
+}
+
+.history-heading p {
+    color: #64748b;
+    font-size: 14px;
+    margin: 0;
+}
+
+.history-page button {
+    cursor: pointer;
+    font: inherit;
+    border: 0;
+    border-radius: 8px;
+    padding: 11px 18px;
+}
+
+.history-page button:disabled {
+    opacity: .5;
+    cursor: not-allowed;
+}
+
+.history-refresh {
+    background: #254d3b;
+    color: #ffffff;
+}
+
+.history-tabs {
+    display: flex;
+    gap: 10px;
+    padding: 6px;
+    background: #eef2f5;
+    border-radius: 12px;
+    margin-bottom: 24px;
+    width: fit-content;
+}
+
+.history-tabs button {
+    background: transparent;
+    color: #64748b;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.history-tabs button.active {
+    background: #ffffff;
+    color: #254d3b;
+    box-shadow: 0 2px 8px rgba(30,50,40,.08);
+}
+
+.history-stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 18px;
+    margin-bottom: 24px;
+}
+
+.history-stat {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    padding: 22px;
+    box-shadow: 0 3px 10px rgba(30,50,40,.035);
+}
+
+.history-stat span {
+    display: block;
+    font-size: 13px;
+    color: #64748b;
+    margin-bottom: 12px;
+}
+
+.history-stat strong {
+    font-size: 30px;
+    color: #334155;
+}
+
+.history-stat.blue strong {
+    color: #315e9e;
+}
+
+.history-stat.red strong {
+    color: #b54747;
+}
+
+.history-panel {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    padding: 22px;
+}
+
+.history-filters {
+    display: grid;
+    grid-template-columns: 2fr 1fr 1fr;
+    gap: 12px;
+}
+
+.history-filters input,
+.history-filters select {
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+    min-height: 44px;
+    border: 1px solid #dce3e9;
+    border-radius: 8px;
+    padding: 10px 12px;
+    background: #ffffff;
+    color: #334155;
+    font: inherit;
+    font-size: 13px;
+}
+
+.history-filter-note {
+    color: #64748b;
+    font-size: 12px;
+    margin: 10px 0 18px;
+}
+
+#historyMessage:not(:empty) {
+    padding: 12px;
+    background: #f1f5f9;
+    border-radius: 8px;
+    margin-bottom: 14px;
+    font-size: 13px;
+}
+
+.history-table-wrap {
+    width: 100%;
+    overflow-x: auto;
+}
+
+.history-table {
+    width: 100%;
+    border-collapse: collapse;
+    text-align: left;
+    font-size: 13px;
+}
+
+.history-table th {
+    background: #f1f4f7;
+    color: #475569;
+    padding: 15px 12px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.history-table td {
+    padding: 15px 12px;
+    border-bottom: 1px solid #edf0f3;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+    max-width: 420px;
+}
+
+.history-table td:first-child {
+    white-space: nowrap;
+    color: #64748b;
+}
+
+.history-table tbody tr:hover {
+    background: #fafbfc;
+}
+
+.history-badge {
+    display: inline-block;
+    padding: 6px 10px;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 500;
+}
+
+.history-badge.neutral {
+    background: #e8effa;
+    color: #315e9e;
+}
+
+.history-badge.positive {
+    background: #e5f4eb;
+    color: #267044;
+}
+
+.history-badge.danger {
+    background: #fce8e8;
+    color: #b54747;
+}
+
+.history-badge.warning {
+    background: #fff3d6;
+    color: #956315;
+}
+
+.history-empty {
+    text-align: center;
+    padding: 36px !important;
+    color: #64748b;
+}
+
+.history-footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    padding-top: 20px;
+    color: #64748b;
+    font-size: 13px;
+}
+
+.history-pagination {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.history-pagination button {
+    background: #edf2f7;
+    color: #475569;
+    font-size: 12px;
+}
+
+@media (max-width: 800px) {
+
+    .history-filters {
+        grid-template-columns: 1fr;
+    }
+
+    .history-panel {
+        padding: 14px;
+    }
+
+    .history-heading h2 {
+        font-size: 21px;
+    }
+}

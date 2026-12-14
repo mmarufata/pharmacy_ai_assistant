@@ -1,0 +1,7 @@
+html:not([data-action-role="admin"]):not([data-action-role="pharmacist"]) #addProductBtn,
+html:not([data-action-role="admin"]):not([data-action-role="pharmacist"]) .edit-product-btn,
+html:not([data-action-role="admin"]):not([data-action-role="pharmacist"]) .sale-refund-action,
+html:not([data-action-role="admin"]) .delete-customer-btn,
+html:not([data-action-role="admin"]) .delete-product-btn {
+    display: none !important;
+}

@@ -1,4 +1,4 @@
-﻿
+
 document.addEventListener("DOMContentLoaded", function () {
 
     const DEFAULT_SETTINGS = {
@@ -249,7 +249,7 @@ document.addEventListener("DOMContentLoaded", function () {
                 <input type="search" id="productSearch"
                     placeholder="Ürün adı veya barkod ara...">
             </div>
-            <span id="productCount" class="product-count">3 ürün</span>
+            <span id="productCount" class="product-count">Yükleniyor...</span>
         </div>
 
         <div class="products-table-container">
@@ -266,47 +266,7 @@ document.addEventListener("DOMContentLoaded", function () {
                         <th>İşlemler</th>
                     </tr>
                 </thead>
-                <tbody id="productsTableBody">
-                    <tr>
-                        <td>8699546090012</td>
-                        <td>Parol 500 mg</td>
-                        <td>45</td>
-                        <td>85,50 TL</td>
-                        <td>12.2027</td>
-                        <td><span class="stock-status stock-normal">Normal</span></td>
-                        <td><span class="expiry-status expiry-normal">Normal</span></td>
-                        <td>
-                            <button type="button" class="edit-product-btn">Düzenle</button>
-                            <button type="button" class="delete-product-btn">Sil</button>
-                        </td>
-                    </tr>
-                    <tr>
-                        <td>8699546090029</td>
-                        <td>Parol Plus</td>
-                        <td>8</td>
-                        <td>110,00 TL</td>
-                        <td>06.2027</td>
-                        <td><span class="stock-status stock-low">Azalan stok</span></td>
-                        <td><span class="expiry-status expiry-normal">Normal</span></td>
-                        <td>
-                            <button type="button" class="edit-product-btn">Düzenle</button>
-                            <button type="button" class="delete-product-btn">Sil</button>
-                        </td>
-                    </tr>
-                    <tr>
-                        <td>8699546090036</td>
-                        <td>Parol Pediatrik</td>
-                        <td>3</td>
-                        <td>75,00 TL</td>
-                        <td>03.2027</td>
-                        <td><span class="stock-status stock-critical">Kritik stok</span></td>
-                        <td><span class="expiry-status expiry-normal">Normal</span></td>
-                        <td>
-                            <button type="button" class="edit-product-btn">Düzenle</button>
-                            <button type="button" class="delete-product-btn">Sil</button>
-                        </td>
-                    </tr>
-                </tbody>
+                <tbody id="productsTableBody"></tbody>
             </table>
 
             <p id="noProductsMessage" class="no-products" hidden>
@@ -315,7 +275,7 @@ document.addEventListener("DOMContentLoaded", function () {
         </div>
 
         <p class="demo-note">      
-        Ürün bilgileri SQLite veritabanında güvenli şekilde saklanır. Stok ve son kullanma tarihi bilgileri güncel olarak takip edilir.
+        Ürün bilgileri PostgreSQL veritabanında güvenli şekilde saklanır. Stok ve son kullanma tarihi bilgileri güncel olarak takip edilir.
         </p>
     </section>
 `;
@@ -323,6 +283,13 @@ document.addEventListener("DOMContentLoaded", function () {
 
 
     function getExpiryStatus(expiry) {
+        if (expiry === null || expiry === undefined || expiry === "") {
+            return {
+                text: "SKT Belirtilmemi\u015f",
+                className: "expiry-unknown"
+            };
+        }
+
         if (typeof expiry !== "string") {
             return {
                 text: "Tarih Geçersiz",
@@ -578,12 +545,40 @@ document.addEventListener("DOMContentLoaded", function () {
         }, 4000);
     }
 
+
+    function getProductStockState(product) {
+        const stock = Number(product.stock);
+        const minimum = Number(product.min_stock_level);
+
+        if (
+            !Number.isFinite(stock) ||
+            !Number.isFinite(minimum) ||
+            stock < 0 ||
+            minimum < 0
+        ) {
+            return "unknown";
+        }
+
+        if (stock <= minimum) return "critical";
+        if (stock <= minimum * 2) return "low";
+
+        return "normal";
+    }
+
+    function getRowProduct(row) {
+        try {
+            return JSON.parse(row.dataset.productData || "null");
+        } catch {
+            return null;
+        }
+    }
+
     function updateDashboardStats() {
         const rows = document.querySelectorAll("#productsTableBody tr");
 
 
         const settings = getPharmacySettings();
-        const criticalLimit = Number(settings.criticalStockLimit ?? 8);
+
 
 
         let totalProducts = 0;
@@ -608,17 +603,18 @@ document.addEventListener("DOMContentLoaded", function () {
 
 
         rows.forEach(function (row) {
-            if (row.cells.length < 3 || row.hidden) return;
+            const product = getRowProduct(row);
+            if (!product) return;
 
             totalProducts++;
 
-            const stock = Number(row.cells[2].textContent.trim());
+            const state = getProductStockState(product);
 
-            if (stock <= criticalLimit) {
+            if (state === "critical") {
                 criticalStock++;
-            } else if (stock <= criticalLimit + 5) {
+            } else if (state === "low") {
                 lowStock++;
-            } else {
+            } else if (state === "normal") {
                 inStock++;
             }
 
@@ -691,73 +687,14 @@ document.addEventListener("DOMContentLoaded", function () {
     }
 
 
-    function checkCriticalStock() {
-        const rows = document.querySelectorAll("#productsTableBody tr");
-
-        const criticalProducts = [];
-        const outOfStockProducts = [];
 
 
-        const settings = getPharmacySettings();
-
-        const criticalLimit = Number(settings.criticalStockLimit);
-
-        rows.forEach(function (row) {
-            if (row.cells.length < 3) return;
-
-            const productName = row.cells[1].textContent.trim();
-            const stock = Number(row.cells[2].textContent.trim());
-
-            if (!productName || !Number.isFinite(stock)) return;
-
-            if (stock === 0) {
-                outOfStockProducts.push(productName);
-            } else if (stock <= criticalLimit) {
-                criticalProducts.push(
-                    productName + " (Stok: " + stock + ")"
-                );
-            }
-        });
-
-        const warningElement =
-            document.getElementById("criticalStockWarning");
-
-        if (!warningElement) return;
-
-        const warnings = [];
-
-        if (outOfStockProducts.length > 0) {
-            warnings.push(
-                "Stok tükendi: " + outOfStockProducts.join(", ")
-            );
-        }
-
-        if (criticalProducts.length > 0) {
-            warnings.push(
-                "Kritik stok uyarısı: " + criticalProducts.join(", ")
-            );
-        }
-
-        warningElement.textContent = warnings.length > 0
-            ? warnings.join(" | ")
-            : "Kritik stokta ürün bulunmuyor.";
-
-        // Önce eski durum sınıflarını temizle
-        warningElement.classList.remove("stock-safe", "stock-danger");
-
-        // Stok durumuna göre renk belirle
-        if (warnings.length > 0) {
-            warningElement.classList.add("stock-danger");
-        } else {
-            warningElement.classList.add("stock-safe");
-        }
-
-        warningElement.style.display = "block";
-    }
 
     // Ürünler sayfasını oluştur
     const productsContainer = document.createElement("div");
     // Yeni ürün ekleme formu
+    
+
     const addProductFormHTML = `
       <div id="addProductModal" class="product-modal" hidden>
          <div class="product-modal-content">
@@ -765,18 +702,34 @@ document.addEventListener("DOMContentLoaded", function () {
 
             <form id="addProductForm">
                 <label for="newBarcode">Barkod</label>
-                <input id="newBarcode" name="barcode" required>
+                <input id="newBarcode" name="barcode" maxlength="32" required>
 
                 <label for="newProductName">Ürün Adı</label>
-                <input id="newProductName" name="name" autocomplete="off" required>
+                <input id="newProductName" name="name" autocomplete="off" maxlength="200" required>
+
+                <label for="newCategory">Kategori</label>
+                <select id="newCategory" name="category" required>
+                    <option value="">Kategori seçiniz</option>
+                </select>
                 <label for="newStock">Stok Miktarı</label>
-                <input id="newStock" name="stock" type="number" min="0" required>
+                <input id="newStock" name="stock" type="number" min="0" max="2147483647" step="1" required>
+
+                <label for="newMinStock">Minimum Stok Seviyesi</label>
+                <input id="newMinStock" name="min_stock_level"
+                    type="number" min="0" max="2147483647"
+                    step="1" placeholder="Minimum stok giriniz" required>
 
                 <label for="newPrice">Fiyat (TL)</label>
                 <input id="newPrice" name="price" type="number" min="0" step="0.01" required>
             
                 <label for="newExpiry">Son Kullanma Tarihi</label>
-                <input id="newExpiry" name="expiry" type="date" min="2000-01-01" max="2100-12-31" required>
+                <input id="newExpiry" name="expiry" type="date"
+                    min="2000-01-01" max="2100-12-31">
+
+                <label for="newSupplier">Tedarikçi</label>
+                <select id="newSupplier" name="supplier_id">
+                    <option value="">Belirtilmemiş</option>
+                </select>
 
                 <div class="product-form-actions">
                     <button type="button" id="cancelProductBtn">İptal</button>
@@ -830,32 +783,49 @@ document.addEventListener("DOMContentLoaded", function () {
             const row = document.createElement("tr");
 
             row.dataset.productId = product.id;
+            row.dataset.productData = JSON.stringify({
+                id: product.id,
+                barcode: product.barcode,
+                name: product.name,
+                category: product.category,
+                stock: product.stock,
+                min_stock_level: product.min_stock_level,
+                price: product.price,
+                expiry_date: product.expiry_date ?? null,
+                supplier_id: product.supplier_id ?? null
+            });
 
-            const [year, month, day] = product.expiry_date.split("-");
-            const formattedExpiry = `${day}.${month}.${year}`;
+            let formattedExpiry = "Belirtilmemiş";
 
+            if (typeof product.expiry_date === "string") {
+                if (/^\d{4}-\d{2}-\d{2}$/.test(product.expiry_date)) {
+                    const [year, month, day] = product.expiry_date.split("-");
+                    formattedExpiry = `${day}.${month}.${year}`;
+                } else {
+                    formattedExpiry = "Geçersiz tarih";
+                }
+            }
 
-            const settings = getPharmacySettings();
-
-            const criticalLimit = Number(settings.criticalStockLimit);
 
 
             const stock = Number(product.stock);
+            const state = getProductStockState(product);
 
             let stockClass = "stock-normal";
             let stockText = "Normal";
 
             if (stock === 0) {
                 stockClass = "stock-critical";
-                stockText = "Stok Tükendi";
-            } else if (stock <= criticalLimit) {
+                stockText = "Stok T\u00fckendi";
+            } else if (state === "critical") {
                 stockClass = "stock-critical";
                 stockText = "Kritik stok";
-            } else if (stock <= criticalLimit + 5) {
+            } else if (state === "low") {
                 stockClass = "stock-low";
                 stockText = "Azalan stok";
+            } else if (state === "unknown") {
+                stockText = "Belirsiz";
             }
-
 
             const values = [
                 product.barcode,
@@ -912,7 +882,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
             } else {
                 expiryBadge.className = "expiry-status expiry-unknown";
-                expiryBadge.textContent = "Tarih Geçersiz";
+                expiryBadge.textContent = expiryStatusInfo.text;
             }
 
             expiryCell.appendChild(expiryBadge);
@@ -939,13 +909,31 @@ document.addEventListener("DOMContentLoaded", function () {
 
         updateExpiryStatuses();
         updateDashboardStats();
-        checkCriticalStock();
         updateAnalyticsReport();
 
         productSearch.dispatchEvent(new Event("input"));
     }
 
     refreshProductsTable().catch(function (error) {
+        const counter = document.getElementById("productCount");
+
+        if (counter) {
+            counter.textContent = "Veriler alinamadi";
+        }
+
+        const row = document.createElement("tr");
+        const cell = document.createElement("td");
+
+        cell.colSpan = 8;
+        cell.textContent =
+            "Urunler yuklenemedi. Lutfen sayfayi yenileyin.";
+
+        cell.style.textAlign = "center";
+        cell.style.padding = "24px";
+
+        row.appendChild(cell);
+        productsTableBody.replaceChildren(row);
+
         console.error("İlk ürün yükleme hatası:", error);
 
         showToast(
@@ -984,8 +972,90 @@ document.addEventListener("DOMContentLoaded", function () {
     );
 
     // Formu aç
-    addProductBtn.addEventListener("click", function () {
-        addProductModal.hidden = false;
+    async function loadProductFormOptions() {
+        const categorySelect = addProductForm.elements["category"];
+        const supplierSelect = addProductForm.elements["supplier_id"];
+
+        const [categoryResponse, supplierResponse] = await Promise.all([
+            fetch("/api/categories"),
+            fetch("/api/suppliers")
+        ]);
+
+        if (!categoryResponse.ok || !supplierResponse.ok) {
+            throw new Error("Urun secenekleri alinamadi.");
+        }
+
+        const categoryData = await categoryResponse.json();
+        const supplierData = await supplierResponse.json();
+
+        if (
+            !categoryData.success ||
+            !supplierData.success ||
+            !Array.isArray(categoryData.categories) ||
+            !Array.isArray(supplierData.suppliers)
+        ) {
+            throw new Error("Gecersiz API yaniti.");
+        }
+
+        categorySelect.replaceChildren(
+            new Option("Kategori seçiniz", "")
+        );
+
+        categoryData.categories.forEach(function (category) {
+            categorySelect.add(
+                new Option(category, category)
+            );
+        });
+
+        supplierSelect.replaceChildren(
+            new Option("Belirtilmemiş", "")
+        );
+
+        supplierData.suppliers.forEach(function (supplier) {
+            supplierSelect.add(
+                new Option(
+                    supplier.name,
+                    String(supplier.supplier_id)
+                )
+            );
+        });
+    }
+
+    addProductBtn.addEventListener("click", async function () {
+        addProductBtn.disabled = true;
+
+        try {
+            editingRow = null;
+            addProductForm.reset();
+            const currentSettings =
+                await loadPharmacySettingsFromAPI();
+
+            if (!currentSettings) {
+                throw new Error("Settings could not be loaded.");
+            }
+
+            addProductForm.elements["min_stock_level"].value =
+                currentSettings.criticalStockLimit;
+
+
+            formTitle.textContent = "Yeni Ürün Ekle";
+            submitButton.textContent = "Ürünü Ekle";
+
+            await loadProductFormOptions();
+
+            addProductModal.hidden = false;
+
+        } catch (error) {
+            console.error("Urun secenekleri hatasi:", error);
+
+            showToast(
+                "Kategori veya tedarikçi bilgileri yüklenemedi.",
+                "error"
+            );
+
+        } finally {
+            addProductBtn.disabled = false;
+        }
     });
 
     // Formu kapat
@@ -999,8 +1069,12 @@ document.addEventListener("DOMContentLoaded", function () {
     });
 
 
+    let productSubmitLocked = false;
+
     addProductForm.addEventListener("submit", async function (event) {
         event.preventDefault();
+
+        if (productSubmitLocked) return;
 
         const barcode = addProductForm.elements["barcode"].value.trim();
         const name = addProductForm.elements["name"].value.trim();
@@ -1008,16 +1082,31 @@ document.addEventListener("DOMContentLoaded", function () {
         const price = Number(addProductForm.elements["price"].value);
         const expiry = addProductForm.elements["expiry"].value;
 
+        const category =
+            addProductForm.elements["category"].value.trim();
+
+        const minStockRaw =
+            addProductForm.elements["min_stock_level"].value;
+
+        const minStock = Number(minStockRaw);
+
+        const supplierRaw =
+            addProductForm.elements["supplier_id"].value;
+
+        const supplierId = supplierRaw === ""
+            ? null
+            : Number(supplierRaw);
+
 
         // Son kullanma tarihinin yilini kontrol et
         const expiryYear = Number(expiry.split("-")[0]);
 
-        if (
+        if (expiry !== "" && (
             !/^\d{4}-\d{2}-\d{2}$/.test(expiry) ||
             !Number.isInteger(expiryYear) ||
             expiryYear < 2000 ||
             expiryYear > 2100
-        ) {
+        )) {
             showToast("Geçerli bir son kullanma tarihi girin. Yıl 2000 ile 2100 arasında olmalıdır.", "error");
             return;
         }
@@ -1026,7 +1115,15 @@ document.addEventListener("DOMContentLoaded", function () {
         if (
             !barcode ||
             !name ||
-            !expiry ||
+            !category ||
+            minStockRaw === "" ||
+            !Number.isInteger(minStock) ||
+            minStock < 0 ||
+            minStock > 2147483647 ||
+            (supplierId !== null && (
+                !Number.isInteger(supplierId) ||
+                supplierId <= 0
+            )) ||
             addProductForm.elements["stock"].value === "" ||
             addProductForm.elements["price"].value === "" ||
             !Number.isInteger(stock) ||
@@ -1051,241 +1148,236 @@ document.addEventListener("DOMContentLoaded", function () {
             }
         }
 
-        // Ayarlar sayfasındaki kritik stok limitini al
-        const settings = getPharmacySettings();
-        const criticalLimit = Number(settings.criticalStockLimit ?? 3);
+        const isEditing = editingRow !== null;
 
+        const productId = isEditing
+            ? editingRow.dataset.productId
+            : null;
 
-        // Stok durumunu belirle
-        let stockClass = "stock-normal";
-        let stockText = "Normal";
-
-        if (stock === 0) {
-            stockClass = "stock-critical";
-            stockText = "Stok Tükendi";
-        } else if (stock <= criticalLimit) {
-            stockClass = "stock-critical";
-            stockText = "Kritik stok";
-        } else if (stock <= criticalLimit + 5) {
-            stockClass = "stock-low";
-            stockText = "Azalan stok";
+        if (isEditing && (
+            !productId || !editingRow.isConnected
+        )) {
+            showToast(
+                "\u00dcr\u00fcn bilgileri de\u011fi\u015fti. Sayfay\u0131 yenileyin.",
+                "error"
+            );
+            return;
         }
 
-        // Tarihi ay.yıl biçimine dönüştür
-        // Tarihi gün.ay.yıl biçimine dönüştür
-        const [year, month, day] = expiry.split("-");
-        const formattedExpiry = `${day}.${month}.${year}`;
-        const expiryStatus = getExpiryStatus(expiry);
+        const payload = {
+            barcode: barcode,
+            name: name,
+            stock: stock,
+            price: price,
+            expiry_date: expiry || null,
+            category: category,
+            min_stock_level: minStock,
+            supplier_id: supplierId
+        };
 
-        // Fiyatı biçimlendir
-        const formattedPrice =
-            price.toLocaleString("tr-TR", {
-                minimumFractionDigits: 2,
-                maximumFractionDigits: 2
-            }) + " TL";
+        const url = isEditing
+            ? `/api/products/${productId}`
+            : "/api/products";
 
-        if (editingRow) {
-            // Güncellenecek ürünün SQLite ID'sini al
-            const productId = editingRow.dataset.productId;
+        productSubmitLocked = true;
+        submitButton.disabled = true;
+        cancelProductBtn.disabled = true;
+        addProductBtn.disabled = true;
 
-            if (!productId) {
-                alert("Ürün ID'si bulunamadı. Güncelleme yapılamadı.");
-                return;
-            }
+        try {
+            let response;
+            let result;
 
             try {
-                const response = await fetch(`/api/products/${productId}`, {
-                    method: "PUT",
+                response = await fetch(url, {
+                    method: isEditing ? "PUT" : "POST",
                     headers: {
                         "Content-Type": "application/json"
                     },
-                    body: JSON.stringify({
-                        barcode: barcode,
-                        name: name,
-                        stock: stock,
-                        price: price,
-                        expiry_date: expiry
-                    })
+                    body: JSON.stringify(payload)
                 });
 
-                const result = await response.json();
-
-                if (!response.ok || !result.success) {
-                    alert(result.message || "Ürün güncellenemedi.");
-                    return;
-                }
+                result = await response.json();
 
             } catch (error) {
-                console.error("Ürün güncelleme hatası:", error);
-                showToast("Backend bağlantı hatası. Ürün güncellenemedi.", "error");
+
+                console.error("Product request error:", error);
+
+                showToast(
+                    "Kay\u0131t sonucu do\u011frulanamad\u0131. Tekrar denemeden \u00f6nce sayfay\u0131 yenileyin.",
+                    "error"
+                );
+
                 return;
             }
 
-            // Mevcut ürünü güncelle
-            editingRow.cells[0].textContent = barcode;
-            editingRow.cells[1].textContent = name;
-            editingRow.cells[2].textContent = String(stock);
-            editingRow.cells[3].textContent = formattedPrice;
-            editingRow.cells[4].textContent = formattedExpiry;
+            if (!response.ok || !result || !result.success) {
+                showToast(
+                    result?.message ||
+                    "\u00dcr\u00fcn kaydedilemedi.",
+                    "error"
+                );
+                return;
+            }
 
-            // SKT durumunu güncelle
-            const expiryBadge =
-                editingRow.cells[6].querySelector(".expiry-status");
+            editingRow = null;
+            addProductForm.reset();
+            addProductModal.hidden = true;
 
-            expiryBadge.className =
-                "expiry-status " + expiryStatus.className;
-
-            expiryBadge.textContent = expiryStatus.text;
-
-            const statusBadge =
-                editingRow.cells[5].querySelector(".stock-status");
-
-            statusBadge.className = "stock-status " + stockClass;
-            statusBadge.textContent = stockText;
-
-            updateDashboardStats();
-            checkCriticalStock();
-            updateExpiryStatuses();
-            updateAnalyticsReport();
-
-            showToast("Ürün başarıyla güncellendi!", "success");
-
-        } else {
-            // Yeni ürünü önce SQLite veritabanına kaydet
-            let savedProduct;
+            formTitle.textContent = "Yeni \u00dcr\u00fcn Ekle";
+            submitButton.textContent = "\u00dcr\u00fcn\u00fc Ekle";
 
             try {
-                const response = await fetch("/api/products", {
-                    method: "POST",
-                    headers: {
-                        "Content-Type": "application/json"
-                    },
-                    body: JSON.stringify({
-                        barcode: barcode,
-                        name: name,
-                        stock: stock,
-                        price: price,
-                        expiry_date: expiry
-                    })
-                });
 
-                const result = await response.json();
+                await refreshProductsTable();
 
+                showToast(
+                    isEditing
+                        ? "\u00dcr\u00fcn ba\u015far\u0131yla g\u00fcncellendi!"
+                        : "\u00dcr\u00fcn ba\u015far\u0131yla eklendi!",
+                    "success"
+                );
 
-                if (!response.ok || !result.success) {
-                    showToast(result.message || "Ürün kaydedilemedi.", "error");
-                    return;
-                }
+            } catch (refreshError) {
 
-                savedProduct = result;
+                console.error(
+                    "Product refresh error:",
+                    refreshError
+                );
 
-            } catch (error) {
-                console.error("Ürün ekleme hatası:", error);
-                showToast("Backend bağlantı hatası. Ürün kaydedilemedi.", "error");
-                return;
-            }// Yeni ürün satırı oluştur
-            const row = productsTableBody.insertRow();
-            row.dataset.productId = savedProduct.product_id;
+                showToast(
+                    "\u00dcr\u00fcn kaydedildi ancak tablo yenilenemedi. Sayfay\u0131 yenileyin.",
+                    "error"
+                );
+            }
 
-            [barcode, name, String(stock), formattedPrice, formattedExpiry]
-                .forEach(function (value) {
-                    row.insertCell().textContent = value;
-                });
+        } finally {
 
-            const statusCell = row.insertCell();
-            const statusBadge = document.createElement("span");
-            statusBadge.className = "stock-status " + stockClass;
-            statusBadge.textContent = stockText;
-            statusCell.appendChild(statusBadge);
-
-            const expiryCell = row.insertCell();
-            const expiryBadge = document.createElement("span");
-
-            expiryBadge.className =
-                "expiry-status " + expiryStatus.className;
-
-            expiryBadge.textContent = expiryStatus.text;
-            expiryCell.appendChild(expiryBadge);
-
-            const actionsCell = row.insertCell();
-
-            const editButton = document.createElement("button");
-            editButton.type = "button";
-            editButton.className = "edit-product-btn";
-            editButton.textContent = "✎ Düzenle";
-
-            const deleteButton = document.createElement("button");
-            deleteButton.type = "button";
-            deleteButton.className = "delete-product-btn";
-            deleteButton.textContent = "✕ Sil";
-
-            actionsCell.append(editButton, deleteButton);
-
-            updateDashboardStats();
-            checkCriticalStock();
-            updateExpiryStatuses();
-            updateAnalyticsReport();
-
-
-            showToast("Ürün başarıyla eklendi!", "success");
+            productSubmitLocked = false;
+            submitButton.disabled = false;
+            cancelProductBtn.disabled = false;
+            addProductBtn.disabled = false;
 
         }
-
-        // Formu sıfırla ve kapat
-        editingRow = null;
-        addProductForm.reset();
-        addProductModal.hidden = true;
-
-        formTitle.textContent = "Yeni Ürün Ekle";
-        submitButton.textContent = "Ürünü Ekle";
-
-        productSearch.dispatchEvent(new Event("input"));
     });
 
     // Ürün düzenleme işlemi
+    let editFormLoading = false;
+
     productsTableBody.addEventListener("click", async function (event) {
         const editButton = event.target.closest(".edit-product-btn");
-        if (!editButton) return;
 
-        editingRow = editButton.closest("tr");
+        if (!editButton || editFormLoading) return;
+        if (addProductBtn.disabled || !addProductModal.hidden) return;
 
-        // Mevcut ürün bilgilerini forma aktar
-        addProductForm.elements["barcode"].value =
-            editingRow.cells[0].textContent.trim();
+        const row = editButton.closest("tr");
 
-        addProductForm.elements["name"].value =
-            editingRow.cells[1].textContent.trim();
+        editFormLoading = true;
+        editButton.disabled = true;
+        addProductBtn.disabled = true;
 
-        addProductForm.elements["stock"].value =
-            editingRow.cells[2].textContent.trim();
+        try {
+            if (!row || !row.dataset.productData) {
+                throw new Error("Urun bilgileri bulunamadi.");
+            }
 
-        addProductForm.elements["price"].value =
-            editingRow.cells[3].textContent
-                .replace("TL", "")
-                .trim()
-                .replace(/\./g, "")
-                .replace(",", ".");
+            const product = JSON.parse(row.dataset.productData);
 
-        const [day, month, year] =
-            editingRow.cells[4].textContent.trim().split(".");
+            if (String(product.id) !== row.dataset.productId) {
+                throw new Error("Urun kimligi uyusmuyor.");
+            }
 
-        addProductForm.elements["expiry"].value = `${year}-${month}-${day}`;
+            editingRow = null;
+            addProductForm.reset();
 
-        formTitle.textContent = "Ürün Bilgilerini Düzenle";
-        submitButton.textContent = "Değişiklikleri Kaydet";
+            await loadProductFormOptions();
 
-        addProductModal.hidden = false;
+            if (!row.isConnected) {
+                throw new Error("Urun tablosu degisti.");
+            }
+
+            const fields = addProductForm.elements;
+
+            fields["barcode"].value = product.barcode;
+            fields["name"].value = product.name;
+            fields["category"].value = product.category;
+            fields["stock"].value = product.stock;
+            fields["min_stock_level"].value = product.min_stock_level;
+            fields["price"].value = product.price;
+
+            fields["expiry"].value =
+                product.expiry_date ?? "";
+
+            fields["supplier_id"].value =
+                product.supplier_id == null
+                    ? ""
+                    : String(product.supplier_id);
+
+            if (fields["category"].value !== product.category) {
+                throw new Error("Mevcut kategori bulunamadi.");
+            }
+
+            if (
+                product.supplier_id != null &&
+                fields["supplier_id"].value !== String(product.supplier_id)
+            ) {
+                throw new Error("Mevcut tedarikci bulunamadi.");
+            }
+
+            editingRow = row;
+
+            formTitle.textContent =
+                "\u00dcr\u00fcn Bilgilerini D\u00fczenle";
+
+            submitButton.textContent =
+                "De\u011fi\u015fiklikleri Kaydet";
+
+            addProductModal.hidden = false;
+
+        } catch (error) {
+
+            editingRow = null;
+            addProductForm.reset();
+            addProductModal.hidden = true;
+
+            console.error("Product edit form error:", error);
+
+            showToast(
+                "\u00dcr\u00fcn bilgileri y\u00fcklenemedi. Sayfay\u0131 yenileyip tekrar deneyin.",
+                "error"
+            );
+
+        } finally {
+
+            editFormLoading = false;
+            editButton.disabled = false;
+            addProductBtn.disabled = false;
+        }
     });
 
     // Ürün silme işlemi
+    let productDeleteLocked = false;
+
     productsTableBody.addEventListener("click", async function (event) {
+
         const deleteButton = event.target.closest(".delete-product-btn");
 
-        if (!deleteButton) return;
+        if (!deleteButton || productDeleteLocked || productSubmitLocked) return;
 
         const row = deleteButton.closest("tr");
+
+        if (!row || !row.dataset.productId) {
+            showErrorToast("?r?n ID'si bulunamad?.");
+            return;
+        }
+
+        const productId = row.dataset.productId;
         const productName = row.cells[1].textContent.trim();
 
+        productDeleteLocked = true;
+        deleteButton.disabled = true;
+
+        try {
 
         const confirmed = await new Promise(function (resolve) {
             const overlay = document.createElement("div");
@@ -1370,62 +1462,81 @@ document.addEventListener("DOMContentLoaded", function () {
             };
         });
 
-        if (!confirmed) return;
 
 
-        const productId = row.dataset.productId;
+            if (!confirmed) return;
 
-        if (!productId) {
+            if (!row.isConnected || row.dataset.productId !== productId) {
+                showErrorToast("?r?n listesi de?i?ti. Tekrar deneyiniz.");
+                return;
+            }
 
-            showToast("Ürün ID'si bulunamadı. Silme işlemi yapılamadı.", "error");
-
-            return;
-        }
-
-        try {
             const response = await fetch(`/api/products/${productId}`, {
                 method: "DELETE"
             });
 
             const result = await response.json();
 
-
             if (!response.ok || !result.success) {
                 showErrorToast(
-                    result.message || "Ürün silinirken bir hata oluştu."
+                    result.message || "?r?n silinirken hata olu?tu."
                 );
                 return;
             }
 
+            try {
+                await refreshProductsTable();
+            } catch (refreshError) {
+
+                console.error("?r?n yenileme hatas?:", refreshError);
+
+                showErrorToast(
+                    "Silme i?lemi tamamland? ancak liste yenilenemedi. Sayfay? yenileyiniz."
+                );
+
+                return;
+            }
+
+            if (result.delete_type === "soft") {
+
+                showSuccessToast(
+                    "?r?n pasif hale getirildi!",
+                    "Sat??, re?ete ve stok ge?mi?i korundu."
+                );
+
+            } else if (result.delete_type === "hard") {
+
+                showSuccessToast(
+                    "?r?n ba?ar?yla silindi!",
+                    "?r?n envanterden tamamen kald?r?ld?."
+                );
+
+            } else {
+
+                showSuccessToast(
+                    "??lem tamamland?!",
+                    "?r?n listesi g?ncellendi."
+                );
+            }
 
         } catch (error) {
-            console.error("Ürün silme hatası:", error);
 
-            showToast("Backend bağlantı hatası. Ürün silinemedi.", "error");
+            console.error("?r?n silme hatas?:", error);
 
-            return;
+            showErrorToast(
+                "Silme sonucu do?rulanamad?. Tekrar denemeden ?nce listeyi yenileyiniz."
+            );
+
+        } finally {
+
+            productDeleteLocked = false;
+            deleteButton.disabled = false;
         }
-        row.remove();
-
-        updateDashboardStats();
-        checkCriticalStock();
-        updateExpiryStatuses();
-        updateAnalyticsReport();
-
-        // Ürün sayısını ve arama sonucunu güncelle
-        productSearch.dispatchEvent(new Event("input"));
-
-
-        showSuccessToast(
-            "Ürün başarıyla silindi!",
-            "Ürün envanterden kaldırıldı."
-        );
 
     });
 
     updateExpiryStatuses();
     updateDashboardStats();
-    checkCriticalStock();
 
     // Ürün adına ve barkoda göre arama 
     productSearch.addEventListener("input", function () {
@@ -1458,6 +1569,170 @@ document.addEventListener("DOMContentLoaded", function () {
 
     // Diğer sayfaların içerikleri
     const pageContents = {
+
+        "Re\u00e7eteler": `
+<section class="products-page prescription-page">
+
+    <div class="products-header">
+        <div>
+            <h2>Re&ccedil;ete Y&ouml;netimi</h2>
+            <p>Re&ccedil;eteleri olu&#351;turun ve takip edin.</p>
+        </div>
+    </div>
+
+    <div class="rx-stats">
+        <div class="rx-stat">
+            <span>Toplam Re&ccedil;ete</span>
+            <h3 id="rxTotal">0</h3>
+        </div>
+        <div class="rx-stat rx-green">
+            <span>Tamamlanan</span>
+            <h3 id="rxCompleted">0</h3>
+        </div>
+        <div class="rx-stat rx-yellow">
+            <span>Bekleyen</span>
+            <h3 id="rxPending">0</h3>
+        </div>
+        <div class="rx-stat rx-red">
+            <span>&#304;ptal Edilen</span>
+            <h3 id="rxCancelled">0</h3>
+        </div>
+    </div>
+
+    <div class="sales-form-panel rx-panel">
+        <h3>Yeni Re&ccedil;ete Olu&#351;tur</h3>
+
+        <form id="rxForm">
+
+            <div class="rx-grid">
+                <div class="form-group">
+                    <label for="rxCustomer">M&uuml;&#351;teri</label>
+                    <select id="rxCustomer" required>
+                        <option value="">M&uuml;&#351;teri se&ccedil;iniz</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="rxInsurance">SGK Durumu</label>
+                    <select id="rxInsurance">
+                        <option value="private">SGK D&#305;&#351;&#305;</option>
+                        <option value="sgk_covered">SGK Kapsam&#305;nda</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="rx-product-grid">
+                <div class="form-group">
+                    <label for="rxProduct">&#304;la&ccedil;</label>
+                    <select id="rxProduct">
+                        <option value="">&#304;la&ccedil; se&ccedil;iniz</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="rxQuantity">Miktar</label>
+                    <input id="rxQuantity" type="number"
+                           min="1" step="1" value="1">
+                </div>
+
+                <button type="button" id="rxAddItem"
+                        class="btn-primary">+ Ekle</button>
+            </div>
+
+            <div class="rx-table-wrap">
+                <table class="products-table">
+                    <thead>
+                        <tr>
+                            <th>&#304;la&ccedil;</th>
+                            <th>Miktar</th>
+                            <th>Birim Fiyat</th>
+                            <th>Toplam</th>
+                            <th>&#304;&#351;lem</th>
+                        </tr>
+                    </thead>
+                    <tbody id="rxItems"></tbody>
+                </table>
+            </div>
+
+            <div class="rx-summary">
+                <div>
+                    <span>Toplam &#304;la&ccedil; Bedeli</span>
+                    <strong id="rxAmount">0,00 TL</strong>
+                </div>
+                <div>
+                    <span>SGK Kar&#351;&#305;lanan Tutar</span>
+                    <strong id="rxCovered">0,00 TL</strong>
+                </div>
+                <div>
+                    <span>Hasta Kat&#305;l&#305;m Pay&#305;</span>
+                    <strong id="rxCopay">0,00 TL</strong>
+                </div>
+                <div>
+                    <span>Fiyat Fark&#305;</span>
+                    <strong>0,00 TL</strong>
+                </div>
+            </div>
+
+            <p class="rx-note">
+                SGK hesaplamalar&#305; sim&uuml;lasyon ama&ccedil;l&#305;d&#305;r.
+                Ger&ccedil;ek SGK provizyonu de&#287;ildir.
+            </p>
+
+            <button type="submit" id="rxSave"
+                    class="btn-primary" disabled>
+                Re&ccedil;eteyi Kaydet
+            </button>
+
+            <p id="rxMessage" role="status"></p>
+
+        </form>
+    </div>
+
+    <div class="sales-form-panel rx-panel">
+
+        <h3>Re&ccedil;ete Ge&ccedil;mi&#351;i</h3>
+
+        <div class="rx-grid">
+            <input id="rxSearch" type="search"
+                   placeholder="Re&ccedil;ete, m&uuml;&#351;teri veya personel ara...">
+
+            <select id="rxFilter">
+                <option value="">T&uuml;m Durumlar</option>
+                <option value="pending">Bekleyen</option>
+                <option value="completed">Tamamlanan</option>
+                <option value="cancelled">&#304;ptal Edilen</option>
+            </select>
+
+            <select id="rxStaffFilter" hidden>
+                <option value="">T&uuml;m Personeller</option>
+            </select>
+        </div>
+
+        <div class="rx-table-wrap">
+            <table class="products-table">
+                <thead>
+                    <tr>
+                        <th>No</th>
+                        <th>M&uuml;&#351;teri</th>
+                        <th>Kaydeden Personel</th>
+                        <th>Tarih</th>
+                        <th>SGK</th>
+                        <th>Toplam</th>
+                        <th>Hasta Pay&#305;</th>
+                        <th>Durum</th>
+                        <th>&#304;&#351;lemler</th>
+                    </tr>
+                </thead>
+                <tbody id="rxHistory"></tbody>
+            </table>
+        </div>
+
+        <div id="rxDetails" hidden></div>
+
+    </div>
+</section>
+`,
+
 
         "Satış": `
     <section class="products-page">
@@ -1556,7 +1831,18 @@ document.addEventListener("DOMContentLoaded", function () {
         >
     </div>
 
-                <p>Mevcut stok: <strong id="saleStock">-</strong></p>
+                
+<div class="sale-field">
+    <label for="salePaymentMethod">Ödeme Yöntemi</label>
+    <select id="salePaymentMethod" required>
+        <option value="">Ödeme yöntemi seçin</option>
+        <option value="cash">Nakit</option>
+        <option value="credit_card">Kredi Kartı</option>
+        <option value="other">Diğer</option>
+    </select>
+</div>
+
+<p>Mevcut stok: <strong id="saleStock">-</strong></p>
                 <p>Birim fiyat: <strong id="salePrice">-</strong></p>
                 <p>Toplam tutar: <strong id="saleTotal">0,00 TL</strong></p>
 
@@ -1584,14 +1870,16 @@ document.addEventListener("DOMContentLoaded", function () {
                     <th>Miktar</th>
                     <th>Birim Fiyat</th>
                     <th>Toplam Tutar</th>
+                    <th>Ödeme Yöntemi</th>
                     <th>Tarih</th>
+                    <th>Durum</th>
                     <th>İŞLEM</th>
                 </tr>
             </thead>
 
                     <tbody id="salesHistoryTableBody">
                         <tr>
-                            <td colspan="8">
+                            <td colspan="10">
                                 Satış geçmişi yükleniyor...
                             </td>
                         </tr>
@@ -1704,13 +1992,14 @@ document.addEventListener("DOMContentLoaded", function () {
                         <th>Ad Soyad</th>
                         <th>Telefon</th>
                         <th>E-posta</th>
+                        <th>Sigorta Durumu</th>
                         <th>İşlemler</th>
                     </tr>
                 </thead>
 
                 <tbody id="customersTableBody">
                     <tr>
-                        <td colspan="4" class="no-products">
+                        <td colspan="5" class="no-products">
                             Henüz müşteri kaydı bulunmuyor.
                         </td>
                     </tr>
@@ -1745,25 +2034,32 @@ document.addEventListener("DOMContentLoaded", function () {
                 <form id="customerForm">
 
                     <!-- AD SOYAD -->
-                    <div class="customer-form-group">
-                        <label for="customerName">
-                            Ad Soyad *
-                        </label>
+                    
+<div class="customer-name-grid">
+    <div class="customer-form-group">
+        <label for="customerFirstName">Ad *</label>
+        <input type="text"
+               id="customerFirstName"
+               maxlength="119"
+               placeholder="Ad"
+               required>
+    </div>
 
-                        <input
-                            type="text"
-                            id="customerName"
-                            minlength="2"
-                            maxlength="120"
-                            placeholder="Örn. Ayşe Yılmaz"
-                            required
-                        >
-                    </div>
+    <div class="customer-form-group">
+        <label for="customerLastName">Soyad *</label>
+        <input type="text"
+               id="customerLastName"
+               maxlength="119"
+               placeholder="Soyad"
+               required>
+    </div>
+</div>
+
 
                     <!-- TELEFON -->
                     <div class="customer-form-group">
                         <label for="customerPhone">
-                            Telefon *
+                            Telefon
                         </label>
 
                         <input
@@ -1775,7 +2071,6 @@ document.addEventListener("DOMContentLoaded", function () {
                             inputmode="numeric"
                             title="Telefon numarası 05 ile başlamalı ve 11 rakam olmalıdır."
                             placeholder="05XXXXXXXXX"
-                            required
                         >
                     </div>
 
@@ -1787,13 +2082,25 @@ document.addEventListener("DOMContentLoaded", function () {
 
                         <input
                             type="email"
-                            id="customerEmail"
+                            id="customerEmail" maxlength="254"
                             placeholder="ornek@email.com"
                         >
                     </div>
 
                     <!-- NOTLAR -->
-                    <div class="customer-form-group">
+                    
+<div class="customer-form-group">
+    <label for="customerInsurance">
+        Sigorta Durumu *
+    </label>
+
+    <select id="customerInsurance" required>
+        <option value="none">Sigortasız</option>
+        <option value="sgk">SGK</option>
+        <option value="private">Özel Sigorta</option>
+    </select>
+</div>
+<div class="customer-form-group">
                         <label for="customerNotes">
                             Notlar
                         </label>
@@ -2212,12 +2519,12 @@ document.addEventListener("DOMContentLoaded", function () {
 
                 <div class="settings-form">
                     <div class="settings-field">
-                        <label for="criticalStockLimit">Kritik Stok Sınırı</label>
+                        <label for="criticalStockLimit">Varsayılan Minimum Stok</label>
                         <input type="number"
                                id="criticalStockLimit"
                                min="0"
                                value="3">
-                        <small>Bu miktar ve altındaki ürünler kritik sayılır.</small>
+                        <small>Yeni ürünler için varsayılan minimum stok değeri.</small>
                     </div>
 
                     <div class="settings-field">
@@ -2293,20 +2600,19 @@ document.addEventListener("DOMContentLoaded", function () {
         }
     }
 
-    // Uygulama açılırken güncel ayarları SQLite'dan yükle
+    // Uygulama açılırken güncel ayarları PostgreSQL'dan yükle
     loadPharmacySettingsFromAPI().then(function (settings) {
         if (settings) {
             updateExpiryStatuses();
             updateDashboardStats();
-            checkCriticalStock();
         }
     });
 
 
-    // SQLite API'den ayarlari yukle
+    // PostgreSQL API'den ayarlari yukle
     async function loadPharmacySettingsFromAPI() {
         try {
-            const response = await fetch("/api/settings");
+            const response = await fetch("/api/settings", {cache: "no-store"});
             const data = await response.json();
 
             if (!response.ok || !data.success) {
@@ -2337,7 +2643,7 @@ document.addEventListener("DOMContentLoaded", function () {
     // Ayarları kaydet
 
 
-    // Ayarları SQLite API'ye kaydet
+    // Ayarları PostgreSQL API'ye kaydet
     async function savePharmacySettingsData(settings) {
         try {
             const response = await fetch("/api/settings", {
@@ -2356,7 +2662,16 @@ document.addEventListener("DOMContentLoaded", function () {
 
             localStorage.setItem(
                 "eczaneAISettings",
-                JSON.stringify(settings)
+                JSON.stringify(data.settings)
+            );
+
+            
+            updateExpiryStatuses();
+            updateDashboardStats();
+            updateAnalyticsReport();
+
+            document.dispatchEvent(
+                new Event("eczane-settings-updated")
             );
 
             return true;
@@ -2408,7 +2723,7 @@ document.addEventListener("DOMContentLoaded", function () {
         document.getElementById("savePharmacySettings")
             ?.addEventListener("click", async function () {
 
-                const updated = getPharmacySettings();
+                const updated = {};
 
                 updated.pharmacyName = pharmacyName.value.trim();
                 updated.pharmacyPhone = pharmacyPhone.value.trim();
@@ -2436,7 +2751,7 @@ document.addEventListener("DOMContentLoaded", function () {
         document.getElementById("saveStockSettings")
             ?.addEventListener("click", async function () {
 
-                const updated = getPharmacySettings();
+                const updated = {};
 
                 const limit = Number(criticalStockLimit.value);
                 const days = Number(expiryWarningDays.value);
@@ -2469,6 +2784,779 @@ document.addEventListener("DOMContentLoaded", function () {
     }
 
     // Sayfalar arasında geçiş
+    
+
+
+
+    function showPrescriptionConfirm(action) {
+
+        return new Promise(resolve => {
+
+            const complete = action === "complete";
+
+            const previousFocus = document.activeElement;
+
+            const overlay = document.createElement("div");
+
+            overlay.className = "rx-confirm-overlay";
+
+            overlay.innerHTML = `
+                <div class="rx-confirm-modal ${complete
+                    ? "rx-confirm-green"
+                    : "rx-confirm-red"}"
+                    role="alertdialog"
+                    aria-modal="true"
+                    aria-labelledby="rxConfirmTitle"
+                    aria-describedby="rxConfirmDescription">
+
+                    <button type="button"
+                            class="rx-confirm-close"
+                            aria-label="Kapat">
+                        &times;
+                    </button>
+
+                    <div class="rx-confirm-icon">
+                        ${complete ? "&#10003;" : "!"}
+                    </div>
+
+                    <h3 id="rxConfirmTitle">
+                        ${complete
+                            ? "Re\u00e7eteyi Tamamla"
+                            : "Re\u00e7eteyi \u0130ptal Et"}
+                    </h3>
+
+                    <p>
+                        ${complete
+                            ? "Bu re\u00e7eteyi tamamlamak istedi\u011finizden emin misiniz?"
+                            : "Bu re\u00e7eteyi iptal etmek istedi\u011finizden emin misiniz?"}
+                    </p>
+
+                    <div class="rx-confirm-info"
+                         id="rxConfirmDescription">
+
+                        ${complete
+                            ? "Re\u00e7etedeki ila\u00e7lar stoktan d\u00fc\u015f\u00fclecek ve re\u00e7ete durumu tamamland\u0131 olarak g\u00fcncellenecektir."
+                            : "Re\u00e7ete iptal edilecek. Mevcut stok miktarlar\u0131 de\u011fi\u015fmeyecektir."}
+
+                    </div>
+
+                    <div class="rx-confirm-actions">
+
+                        <button type="button"
+                                class="rx-confirm-cancel">
+                            Vazge\u00e7
+                        </button>
+
+                        <button type="button"
+                                class="rx-confirm-accept">
+                            ${complete
+                                ? "Evet, Tamamla"
+                                : "Evet, \u0130ptal Et"}
+                        </button>
+
+                    </div>
+
+                </div>
+            `;
+
+            let closed = false;
+
+            function close(result) {
+
+                if (closed) return;
+
+                closed = true;
+
+                document.removeEventListener(
+                    "keydown", handleKey
+                );
+
+                overlay.remove();
+
+                if (previousFocus?.isConnected) {
+                    previousFocus.focus();
+                }
+
+                resolve(result);
+            }
+
+            function handleKey(event) {
+
+                if (event.key === "Escape") {
+                    event.preventDefault();
+                    close(false);
+                }
+
+                if (event.key === "Tab") {
+
+                    const buttons = Array.from(
+                        overlay.querySelectorAll("button")
+                    );
+
+                    const first = buttons[0];
+                    const last = buttons[buttons.length - 1];
+
+                    if (event.shiftKey &&
+                        document.activeElement === first) {
+
+                        event.preventDefault();
+                        last.focus();
+
+                    } else if (!event.shiftKey &&
+                               document.activeElement === last) {
+
+                        event.preventDefault();
+                        first.focus();
+                    }
+                }
+            }
+
+            overlay.querySelector(
+                ".rx-confirm-close"
+            ).addEventListener("click", () => close(false));
+
+            overlay.querySelector(
+                ".rx-confirm-cancel"
+            ).addEventListener("click", () => close(false));
+
+            overlay.querySelector(
+                ".rx-confirm-accept"
+            ).addEventListener("click", () => close(true));
+
+            overlay.addEventListener("click", event => {
+
+                if (event.target === overlay) {
+                    close(false);
+                }
+            });
+
+            document.addEventListener("keydown", handleKey);
+
+            document.body.appendChild(overlay);
+
+            overlay.querySelector(
+                ".rx-confirm-cancel"
+            ).focus();
+        });
+    }
+
+
+    async function setupPrescriptionPage() {
+
+        const root = document.querySelector(".prescription-page");
+
+        if (!root || root.dataset.initialized) return;
+
+        root.dataset.initialized = "true";
+
+        const el = id => root.querySelector("#" + id);
+
+        let customers = [];
+        let products = [];
+        let prescriptions = [];
+        let items = [];
+        let busy = false;
+        let ready = false;
+
+        const currency = value =>
+            Number(value || 0).toLocaleString("tr-TR", {
+                style: "currency",
+                currency: "TRY"
+            });
+
+        const escape = value => String(value ?? "").replace(
+            /[&<>"']/g,
+            char => ({
+                "&": "&amp;",
+                "<": "&lt;",
+                ">": "&gt;",
+                '"': "&quot;",
+                "'": "&#39;"
+            })[char]
+        );
+
+        const statusLabels = {
+            pending: "Bekliyor",
+            completed: "Tamamland\u0131",
+            cancelled: "\u0130ptal Edildi"
+        };
+
+        async function api(url, options) {
+
+            const response = await fetch(url, options);
+            const result = await response.json();
+
+            if (!response.ok || !result.success) {
+                throw new Error(
+                    result.message || "\u0130\u015flem ba\u015far\u0131s\u0131z."
+                );
+            }
+
+            return result;
+        }
+
+        function message(value, error = false) {
+
+            el("rxMessage").textContent = value;
+            el("rxMessage").style.color =
+                error ? "#dc2626" : "#15803d";
+        }
+
+        function setBusy(value) {
+
+            busy = value;
+
+            root.querySelectorAll("button").forEach(button => {
+                button.disabled = value;
+            });
+
+            el("rxSave").disabled = value || !ready;
+        }
+
+        function renderItems() {
+
+            let total = 0;
+            let covered = 0;
+
+            el("rxItems").innerHTML = items.map(item => {
+
+                const line = Math.round(
+                    Number(item.price) * 100
+                ) * item.quantity;
+
+                total += line;
+
+                if (el("rxInsurance").value === "sgk_covered") {
+                    covered += Math.round(line * 0.8);
+                }
+
+                return `
+                    <tr>
+                        <td>${escape(item.name)}</td>
+                        <td>${item.quantity}</td>
+                        <td>${currency(item.price)}</td>
+                        <td>${currency(line / 100)}</td>
+                        <td>
+                            <button type="button"
+                                    class="rx-remove"
+                                    data-remove="${item.product_id}">
+                                Kald\u0131r
+                            </button>
+                        </td>
+                    </tr>
+                `;
+            }).join("") ||
+                '<tr><td colspan="5">Hen\u00fcz ila\u00e7 eklenmedi.</td></tr>';
+
+            el("rxAmount").textContent = currency(total / 100);
+            el("rxCovered").textContent = currency(covered / 100);
+            el("rxCopay").textContent =
+                currency((total - covered) / 100);
+        }
+
+        function closeInlineDetails() {
+
+            root.querySelectorAll(".rx-inline-detail")
+                .forEach(row => row.remove());
+
+            root.querySelectorAll(
+                '[data-rx-action="details"]'
+            ).forEach(button => {
+                button.textContent = "Detay";
+                button.setAttribute("aria-expanded", "false");
+                button.classList.remove("rx-detail-open");
+            });
+        }
+
+        function renderHistory() {
+
+            closeInlineDetails();
+
+            el("rxTotal").textContent = prescriptions.length;
+
+            for (const [status, id] of [
+                ["completed", "rxCompleted"],
+                ["pending", "rxPending"],
+                ["cancelled", "rxCancelled"]
+            ]) {
+                el(id).textContent = prescriptions.filter(
+                    p => p.status === status
+                ).length;
+            }
+
+            const search = el("rxSearch").value
+                .toLocaleLowerCase("tr-TR");
+
+            const filter = el("rxFilter").value;
+            const staffFilter = el("rxStaffFilter").value;
+
+            const filtered = prescriptions.filter(p => {
+
+                const content = (
+                    p.id + " " + p.customer_name + " " +
+                    (p.created_by_name || "")
+                ).toLocaleLowerCase("tr-TR");
+
+                return content.includes(search) &&
+                    (!filter || p.status === filter) &&
+                    (!staffFilter ||
+                        String(p.user_id) === staffFilter);
+            });
+
+            el("rxHistory").innerHTML = filtered.map(p => {
+
+                const id = Number(p.id);
+
+                const actions = p.can_process ? `
+                    <button type="button" data-rx-action="complete"
+                            data-id="${id}" class="rx-complete">
+                        Tamamla
+                    </button>
+                    <button type="button" data-rx-action="cancel"
+                            data-id="${id}" class="rx-remove">
+                        \u0130ptal
+                    </button>
+                ` : "";
+
+                return `
+                    <tr>
+                        <td>#${id}</td>
+                        <td>${escape(p.customer_name)}</td>
+                        <td>
+                            <span class="rx-staff-name">
+                                ${escape(p.created_by_name || "-")}
+                            </span>
+                        </td>
+                        <td>${escape(p.prescription_date)}</td>
+                        <td>${p.sgk_status === "sgk_covered"
+                            ? "SGK" : "SGK D\u0131\u015f\u0131"}</td>
+                        <td>${currency(p.total_amount)}</td>
+                        <td>${currency(
+                            Number(p.patient_copay) +
+                            Number(p.price_difference)
+                        )}</td>
+                        <td>
+                            <span class="rx-badge rx-${escape(p.status)}">
+                                ${escape(statusLabels[p.status] || p.status)}
+                            </span>
+                        </td>
+                        <td>
+                            <div class="rx-actions">
+                                <button type="button"
+                                        data-rx-action="details"
+                                        data-id="${id}">
+                                    Detay
+                                </button>
+                                ${actions}
+                            </div>
+                        </td>
+                    </tr>
+                `;
+            }).join("") ||
+                '<tr><td colspan="9">Kay\u0131t bulunamad\u0131.</td></tr>';
+        }
+
+        async function loadHistory() {
+
+            const result = await api("/api/prescriptions");
+
+            prescriptions = result.prescriptions;
+
+            const select = el("rxStaffFilter");
+            const previous = select.value;
+            const currentUser = await window.eczaneSession;
+
+            const canViewAll = currentUser &&
+                ["admin", "pharmacist"].includes(
+                    currentUser.role
+                );
+
+            select.hidden = !canViewAll;
+
+            select.replaceChildren(
+                new Option("T\u00fcm Personeller", "")
+            );
+
+            if (canViewAll) {
+
+                const staff = new Map();
+
+                prescriptions.forEach(p => {
+                    staff.set(
+                        String(p.user_id),
+                        p.created_by_name || "-"
+                    );
+                });
+
+                [...staff.entries()]
+                    .sort((a, b) =>
+                        a[1].localeCompare(b[1], "tr")
+                    )
+                    .forEach(([id, name]) => {
+                        select.add(new Option(name, id));
+                    });
+
+                if (staff.has(previous)) {
+                    select.value = previous;
+                }
+            }
+
+            renderHistory();
+        }
+
+        async function loadProducts() {
+
+            const result = await api("/api/products");
+
+            products = result.products.filter(p =>
+                p.category === "Re\u00e7eteli \u0130la\u00e7" &&
+                p.is_active !== false &&
+                Number(p.stock_quantity ?? p.stock) > 0
+            ).map(p => ({
+                ...p,
+                product_id: Number(p.product_id ?? p.id),
+                stock: Number(p.stock_quantity ?? p.stock)
+            }));
+
+            const select = el("rxProduct");
+
+            select.replaceChildren(
+                new Option("\u0130la\u00e7 se\u00e7iniz", "")
+            );
+
+            products.forEach(p => {
+
+                select.add(new Option(
+                    p.name + " | Stok: " + p.stock,
+                    String(p.product_id)
+                ));
+            });
+        }
+
+        el("rxCustomer").addEventListener("change", () => {
+
+            const customer = customers.find(c =>
+                Number(c.id) === Number(el("rxCustomer").value)
+            );
+
+            const sgk = customer?.insurance_status === "sgk";
+
+            el("rxInsurance").options[1].disabled = !sgk;
+
+            el("rxInsurance").value =
+                sgk ? "sgk_covered" : "private";
+
+            renderItems();
+        });
+
+        el("rxInsurance").addEventListener("change", renderItems);
+
+        el("rxSearch").addEventListener("input", renderHistory);
+
+        el("rxFilter").addEventListener("change", renderHistory);
+
+        el("rxStaffFilter").addEventListener(
+            "change", renderHistory
+        );
+
+        el("rxAddItem").addEventListener("click", () => {
+
+            if (busy || !ready) return;
+
+            const product = products.find(p =>
+                p.product_id === Number(el("rxProduct").value)
+            );
+
+            const quantity = Number(el("rxQuantity").value);
+
+            if (!product || !Number.isInteger(quantity) ||
+                quantity < 1 || quantity > product.stock) {
+
+                message("Ge\u00e7erli ila\u00e7 ve miktar se\u00e7iniz.", true);
+                return;
+            }
+
+            if (items.some(i => i.product_id === product.product_id)) {
+
+                message("Bu ila\u00e7 zaten eklenmi\u015f.", true);
+                return;
+            }
+
+            items.push({...product, quantity});
+
+            renderItems();
+
+            el("rxProduct").value = "";
+            el("rxQuantity").value = 1;
+
+            message("");
+        });
+
+        el("rxItems").addEventListener("click", event => {
+
+            const button = event.target.closest("[data-remove]");
+
+            if (!button || busy) return;
+
+            items = items.filter(i =>
+                i.product_id !== Number(button.dataset.remove)
+            );
+
+            renderItems();
+        });
+
+        el("rxForm").addEventListener("submit", async event => {
+
+            event.preventDefault();
+
+            if (busy || !ready) return;
+
+            if (!el("rxCustomer").value || !items.length) {
+
+                message("M\u00fc\u015fteri ve ila\u00e7 se\u00e7iniz.", true);
+                return;
+            }
+
+            setBusy(true);
+
+            let saved = false;
+
+            try {
+
+                await api("/api/prescriptions", {
+                    method: "POST",
+                    headers: {"Content-Type": "application/json"},
+                    body: JSON.stringify({
+                        customer_id: Number(el("rxCustomer").value),
+                        sgk_status: el("rxInsurance").value,
+                        items: items.map(i => ({
+                            product_id: i.product_id,
+                            quantity: i.quantity
+                        }))
+                    })
+                });
+
+                saved = true;
+
+                items = [];
+
+                el("rxForm").reset();
+
+                renderItems();
+
+                await loadHistory();
+
+                message("Re\u00e7ete ba\u015far\u0131yla kaydedildi.");
+
+            } catch (error) {
+
+                message(saved
+                    ? "Re\u00e7ete kaydedildi ancak liste yenilenemedi."
+                    : error.message, true);
+
+            } finally {
+
+                setBusy(false);
+            }
+        });
+
+        el("rxHistory").addEventListener("click", async event => {
+
+            const button = event.target.closest("[data-rx-action]");
+
+            if (!button || busy) return;
+
+            const id = Number(button.dataset.id);
+            const action = button.dataset.rxAction;
+
+            if (action === "details") {
+
+                const alreadyOpen =
+                    button.getAttribute("aria-expanded") === "true";
+
+                closeInlineDetails();
+
+                if (alreadyOpen) return;
+            }
+
+            if (action !== "details") {
+
+                const warning = action === "complete"
+                    ? "Re\u00e7ete tamamlanacak ve stoktan d\u00fc\u015f\u00fclecek. Onayl\u0131yor musunuz?"
+                    : "Re\u00e7ete iptal edilecek. Onayl\u0131yor musunuz?";
+
+                setBusy(true);
+
+                const confirmed =
+                    await showPrescriptionConfirm(action);
+
+                if (!confirmed || !root.isConnected) {
+                    setBusy(false);
+                    return;
+                }
+            }
+
+            setBusy(true);
+
+            let changed = false;
+
+            try {
+
+                if (action === "details") {
+
+                    const result = await api(
+                        "/api/prescriptions/" + id
+                    );
+
+                    const prescription = prescriptions.find(
+                        p => Number(p.id) === id
+                    );
+
+                    if (!root.isConnected || !button.isConnected) return;
+
+                    const parentRow = button.closest("tr");
+
+                    if (!parentRow) return;
+
+                    const detailRow = document.createElement("tr");
+
+                    detailRow.className = "rx-inline-detail";
+
+                    const cell = document.createElement("td");
+
+                    cell.colSpan = parentRow.cells.length;
+
+                    const panel = document.createElement("div");
+
+                    panel.className = "rx-inline-panel";
+
+                    cell.appendChild(panel);
+                    detailRow.appendChild(cell);
+
+                    parentRow.after(detailRow);
+
+                    button.textContent = "Kapat";
+                    button.setAttribute("aria-expanded", "true");
+                    button.classList.add("rx-detail-open");
+
+                    panel.innerHTML = `
+                        <h3>Re\u00e7ete #${id} Detaylar\u0131</h3>
+
+                        <div class="rx-staff-detail">
+                            <strong>Kaydeden Personel:</strong>
+                            ${escape(
+                                prescription?.created_by_name || "-"
+                            )}
+                        </div>
+                        <div class="rx-table-wrap">
+                            <table class="products-table">
+                                <thead>
+                                    <tr>
+                                        <th>\u0130la\u00e7</th>
+                                        <th>Miktar</th>
+                                        <th>Birim Fiyat</th>
+                                        <th>SGK</th>
+                                        <th>Hasta Pay\u0131</th>
+                                        <th>Fiyat Fark\u0131</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    ${result.items.map(i => `
+                                        <tr>
+                                            <td>${escape(i.product_name)}</td>
+                                            <td>${Number(i.quantity)}</td>
+                                            <td>${currency(i.unit_price)}</td>
+                                            <td>${currency(i.sgk_covered_amount)}</td>
+                                            <td>${currency(i.patient_copay)}</td>
+                                            <td>${currency(i.price_difference)}</td>
+                                        </tr>
+                                    `).join("")}
+                                </tbody>
+                            </table>
+                        </div>
+                    `;
+
+                    // Inline details: no automatic scrolling.
+
+                } else {
+
+                    await api(
+                        "/api/prescriptions/" + id + "/" + action,
+                        {method: "POST"}
+                    );
+
+                    changed = true;
+
+                    await loadHistory();
+
+                    await loadProducts();
+
+                    if (action === "complete") {
+                        await refreshProductsTable();
+                    }
+
+                    
+                    message("");
+
+                    showToast(
+                        action === "complete"
+                            ? "Re\u00e7ete tamamland\u0131. Stok miktarlar\u0131 g\u00fcncellendi."
+                            : "Re\u00e7ete ba\u015far\u0131yla iptal edildi.",
+                        "success"
+                    );
+
+                }
+
+            } catch (error) {
+
+                message(changed
+                    ? "\u0130\u015flem kaydedildi ancak ekran yenilenemedi."
+                    : error.message, true);
+
+            } finally {
+
+                setBusy(false);
+            }
+        });
+
+        renderItems();
+
+        setBusy(true);
+
+        try {
+
+            const result = await api("/api/customers");
+
+            customers = result.customers;
+
+            customers.forEach(c => {
+
+                el("rxCustomer").add(new Option(
+                    c.name,
+                    String(c.id)
+                ));
+            });
+
+            el("rxInsurance").options[1].disabled = true;
+
+            await Promise.all([
+                loadProducts(),
+                loadHistory()
+            ]);
+
+            ready = true;
+
+        } catch (error) {
+
+            message(error.message, true);
+
+        } finally {
+
+            setBusy(false);
+        }
+    }
+
+
     function showPage(menuName) {
         const normalizedMenuName = menuName
             .replace(/[✧✦▦▤▣♙▥⚙]/g, "")
@@ -2506,14 +3594,7 @@ document.addEventListener("DOMContentLoaded", function () {
         // Ürünler bölümü
         productsContainer.hidden = !isProducts;
         // Kritik stok uyarısı sadece Dashboard'da görünsün
-        const criticalWarning = document.getElementById(
-            "criticalStockWarning"
-        );
-
-        if (criticalWarning) {
-            criticalWarning.hidden = !isDashboard;
-            criticalWarning.style.display = isDashboard ? "block" : "none";
-        }
+        
 
         // DASHBOARD AI ASİSTAN KARTI
         let dashboardAI = document.getElementById("dashboardAI");
@@ -2612,6 +3693,24 @@ document.addEventListener("DOMContentLoaded", function () {
                      <h2>${normalizedMenuName}</h2>
                      <p>Bu sayfa henüz hazırlanmadı.</p>
                  </section>`;
+
+            
+            
+            if (normalizedMenuName.trim().endsWith("Raporlar")) {
+        window.setupReportPage(extraPage);
+    }
+
+    if (normalizedMenuName.trim().endsWith("Ge\u00e7mi\u015f")) {
+                window.setupHistoryPage(extraPage);
+            }
+
+            if (normalizedMenuName === "Personel Y\u00f6netimi") {
+                window.setupStaffPage(extraPage);
+            }
+
+            if (normalizedMenuName === "Re\u00e7eteler") {
+                setupPrescriptionPage();
+            }
 
             if (normalizedMenuName === "Satış") {
                 loadSalesHistory();
@@ -3050,7 +4149,7 @@ document.addEventListener("DOMContentLoaded", function () {
             if (result.sales.length === 0) {
                 tbody.innerHTML = `
                     <tr>
-                        <td colspan="8">Henüz satış yapılmamış.</td>
+                        <td colspan="10">Henüz satış yapılmamış.</td>
                     </tr>
                 `;
                 return;
@@ -3077,6 +4176,12 @@ document.addEventListener("DOMContentLoaded", function () {
                         minimumFractionDigits: 2
                     }) + " TL",
 
+                    ({
+                        cash: "Nakit",
+                        credit_card: "Kredi Kartı",
+                        other: "Diğer"
+                    })[sale.payment_method] || "-",
+
                     sale.sale_date
                 ];
 
@@ -3089,13 +4194,38 @@ document.addEventListener("DOMContentLoaded", function () {
                 // İade işlemi sütunu
                 const actionCell = document.createElement("td");
 
-                if (sale.status === "refunded") {
-                    actionCell.textContent = "İade Edildi";
-                } else {
+                
+                const statusCell = document.createElement("td");
+                const statusBadge = document.createElement("span");
+
+                const statusLabels = {
+                    completed: "Tamamlandı",
+                    refunded: "İade Edildi",
+                    cancelled: "İptal Edildi"
+                };
+
+                const status = Object.prototype.hasOwnProperty.call(
+                    statusLabels, sale.status
+                ) ? sale.status : "unknown";
+
+                statusBadge.className =
+                    "sale-status-badge sale-status-" + status;
+
+                statusBadge.textContent =
+                    statusLabels[status] || "Bilinmiyor";
+
+                statusCell.appendChild(statusBadge);
+                row.appendChild(statusCell);
+
+                actionCell.textContent = "-";
+
+                if (sale.status === "completed") {
+                    actionCell.textContent = "";
+
                     const refundButton = document.createElement("button");
                     refundButton.textContent = "İade Et";
                     refundButton.type = "button";
-                    refundButton.className = "btn btn-danger";
+                    refundButton.className = "btn btn-danger sale-refund-action";
 
 
                     refundButton.addEventListener("click", function () {
@@ -3112,7 +4242,16 @@ document.addEventListener("DOMContentLoaded", function () {
                             return;
                         }
 
-                        refundSaleNumber.textContent = "#" + sale.id;
+                        
+                        const itemCount = result.sales.filter(
+                            item => item.id === sale.id
+                        ).length;
+
+                        refundSaleNumber.textContent =
+                            "#" + sale.id +
+                            " - Bu satışın tüm ürünleri iade edilecektir." +
+                            " (" + itemCount + " kalem)";
+
                         refundMessage.textContent = "";
                         refundModal.hidden = false;
 
@@ -3170,7 +4309,7 @@ document.addEventListener("DOMContentLoaded", function () {
             console.error("Satış geçmişi hatası:", error);
             tbody.innerHTML = `
                 <tr>
-                    <td colspan="8">Satış geçmişi yüklenemedi.</td>
+                    <td colspan="10">Satış geçmişi yüklenemedi.</td>
                 </tr>
             `;
         }
@@ -3299,7 +4438,11 @@ document.addEventListener("DOMContentLoaded", function () {
                                 )
                                 : "—"
                         );
-                        addCell(sale.status === "refunded" ? "İade Edildi" : "Tamamlandı");
+                        addCell(sale.status === "refunded"
+                            ? "İade Edildi"
+                            : sale.status === "cancelled"
+                                ? "İptal Edildi"
+                                : "Tamamlandı");
                     });
                 }
             }
@@ -3496,11 +4639,14 @@ document.addEventListener("DOMContentLoaded", function () {
 
     }
 
-    // Satışı tamamla ve SQLite veritabanına kaydet.
+    // Satışı tamamla ve PostgreSQL veritabanına kaydet.
+    let saleSubmitLocked = false;
     mainContent.addEventListener("submit", async function (event) {
         if (event.target.id !== "salesForm") return;
 
         event.preventDefault();
+
+        if (saleSubmitLocked) return;
 
         const select = document.getElementById("saleProduct");
         const quantityInput = document.getElementById("saleQuantity");
@@ -3536,7 +4682,7 @@ document.addEventListener("DOMContentLoaded", function () {
             return;
         }
 
-        const currentStock = Number(selectedRow.cells[2].textContent.trim());
+        const currentStock = Number(JSON.parse(selectedRow.dataset.productData || "{}").stock);
 
         if (quantity > currentStock) {
             message.textContent =
@@ -3552,6 +4698,15 @@ document.addEventListener("DOMContentLoaded", function () {
             : null;
 
         // Aynı satışın iki kez gönderilmesini önle.
+        const paymentSelect = document.getElementById("salePaymentMethod");
+        const paymentMethod = paymentSelect?.value;
+
+        if (!["cash", "credit_card", "other"].includes(paymentMethod)) {
+            message.textContent = "Lutfen odeme yontemi secin.";
+            return;
+        }
+
+        saleSubmitLocked = true;
         if (submitButton) submitButton.disabled = true;
         message.textContent = "Satış kaydediliyor...";
 
@@ -3564,7 +4719,8 @@ document.addEventListener("DOMContentLoaded", function () {
                 body: JSON.stringify({
                     product_id: productId,
                     quantity: quantity,
-                    customer_id: customerId
+                    customer_id: customerId,
+                    payment_method: paymentMethod
                 })
             });
 
@@ -3577,64 +4733,50 @@ document.addEventListener("DOMContentLoaded", function () {
             }
 
             // Stok yalnızca API başarılı olduktan sonra değişir.
+            
             const newStock = Number(result.remaining_stock);
-            selectedRow.cells[2].textContent = newStock;
-
-            const stockBadge =
-                selectedRow.cells[5]?.querySelector(".stock-status");
-
-
-            if (stockBadge) {
-
-                const settings = getPharmacySettings();
-
-
-
-                const criticalLimit = Number(settings.criticalStockLimit);
-
-
-                stockBadge.className = "stock-status";
-
-                if (newStock === 0) {
-                    stockBadge.classList.add("stock-critical");
-                    stockBadge.textContent = "Stok Tükendi";
-                } else if (newStock <= criticalLimit) {
-                    stockBadge.classList.add("stock-critical");
-                    stockBadge.textContent = "Kritik stok";
-                } else if (newStock <= criticalLimit + 5) {
-                    stockBadge.classList.add("stock-low");
-                    stockBadge.textContent = "Azalan stok";
-                } else {
-                    stockBadge.classList.add("stock-normal");
-                    stockBadge.textContent = "Normal";
-                }
-            }
-
-            message.textContent =
-                "Satış başarıyla kaydedildi! Satış No: " +
-                result.sale_id +
-                " | Kalan stok: " + newStock;
-
-            updateDashboardStats();
-            checkCriticalStock();
-            populateSaleProducts();
-            loadSalesHistory();
-            loadDailySalesReport();
-
 
             select.value = "";
             quantityInput.value = "1";
+            paymentSelect.value = "";
 
             if (customerSelect) {
                 customerSelect.value = "";
             }
 
-            updateSaleSummary();
+            try {
+                const refreshed = await refreshProductsTable();
+
+                if (refreshed === false) {
+                    throw new Error("Product refresh failed");
+                }
+
+                await populateSaleProducts();
+                await loadSalesHistory();
+                await updateDashboardTotalSales();
+                await loadDailySalesReport();
+
+                updateSaleSummary();
+
+                message.textContent =
+                    "Satis basariyla kaydedildi! Satis No: " +
+                    result.sale_id +
+                    " | Kalan stok: " + newStock;
+
+            } catch (refreshError) {
+                console.error("Sales refresh error:", refreshError);
+
+                message.textContent =
+                    "Satis kaydedildi. Ancak ekran yenilenemedi. " +
+                    "Satis No: " + result.sale_id +
+                    ". Sayfayi yenileyin; satisi tekrar gondermeyin.";
+            }
         } catch (error) {
             console.error("Satış hatası:", error);
             message.textContent =
                 "Sunucuya bağlanılamadı. Satış durumunu kontrol edin.";
         } finally {
+            saleSubmitLocked = false;
             if (submitButton) submitButton.disabled = false;
         }
     });
@@ -3664,7 +4806,7 @@ document.addEventListener("DOMContentLoaded", function () {
             result.customers.forEach(customer => {
                 customerSelect.add(
                     new Option(
-                        `${customer.name} - ${customer.phone}`,
+                        `${customer.name}`,
                         String(customer.id)
                     )
                 );
@@ -3712,7 +4854,7 @@ document.addEventListener("DOMContentLoaded", function () {
         if (filtered.length === 0) {
             tbody.innerHTML = `
                 <tr>
-                    <td colspan="4" class="no-products">
+                    <td colspan="5" class="no-products">
                         ${customers.length === 0
                     ? "Henüz müşteri kaydı bulunmuyor."
                     : "Aramanızla eşleşen müşteri bulunamadı."}
@@ -3725,8 +4867,16 @@ document.addEventListener("DOMContentLoaded", function () {
         tbody.innerHTML = filtered.map(customer => `
             <tr>
                 <td>${escapeCustomerText(customer.name)}</td>
-                <td>${escapeCustomerText(customer.phone)}</td>
+                <td>${escapeCustomerText(customer.phone || "-")}</td>
                 <td>${escapeCustomerText(customer.email || "-")}</td>
+                <td>
+                    ${escapeCustomerText(({
+                        sgk: "SGK",
+                        private: "\u00d6zel Sigorta",
+                        none: "Sigortas\u0131z"
+                    })[customer.insurance_status] || "-")}
+                </td>
+
                
        <td>
     
@@ -3852,7 +5002,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
                     const isRefunded = sale.status === "refunded";
 
-                    if (!isRefunded) {
+                    if (sale.status === "completed") {
                         total += Number(sale.total_price);
                     }
 
@@ -3864,7 +5014,11 @@ document.addEventListener("DOMContentLoaded", function () {
                             minimumFractionDigits: 2
                         }) + " TL",
                         sale.sale_date,
-                        isRefunded ? "İade Edildi" : "Tamamlandı"
+                        isRefunded
+                            ? "İade Edildi"
+                            : sale.status === "cancelled"
+                                ? "İptal Edildi"
+                                : "Tamamlandı"
                     ];
 
                     values.forEach(value => {
@@ -3906,7 +5060,8 @@ document.addEventListener("DOMContentLoaded", function () {
         // MÜŞTERİ EKLEME / DÜZENLEME MODALI
         // ==========================================
 
-        function closeModal() {
+        function closeModal(force = false) {
+            if (saveButton.disabled && force !== true) return;
             modal.hidden = true;
             editingCustomerId = null;
             form.reset();
@@ -3924,7 +5079,7 @@ document.addEventListener("DOMContentLoaded", function () {
             saveButton.textContent = "Müşteriyi Kaydet";
             modal.hidden = false;
 
-            document.getElementById("customerName").focus();
+            document.getElementById("customerFirstName").focus();
         });
 
         closeButton.addEventListener("click", closeModal);
@@ -3943,21 +5098,53 @@ document.addEventListener("DOMContentLoaded", function () {
         form.addEventListener("submit", async function (event) {
             event.preventDefault();
 
+            
+            if (saveButton.disabled) return;
+
             const customerData = {
-                name: document.getElementById("customerName").value.trim(),
-                phone: document.getElementById("customerPhone").value.trim(),
-                email: document.getElementById("customerEmail").value.trim(),
-                notes: document.getElementById("customerNotes").value.trim()
+                first_name: document.getElementById(
+                    "customerFirstName"
+                ).value.trim(),
+
+                last_name: document.getElementById(
+                    "customerLastName"
+                ).value.trim(),
+
+                phone: document.getElementById(
+                    "customerPhone"
+                ).value.trim(),
+
+                email: document.getElementById(
+                    "customerEmail"
+                ).value.trim(),
+
+                notes: document.getElementById(
+                    "customerNotes"
+                ).value.trim(),
+
+                insurance_status: document.getElementById(
+                    "customerInsurance"
+                ).value
             };
 
-            if (!customerData.name || !customerData.phone) {
-                message.textContent = "Ad soyad ve telefon zorunludur.";
+            if (!customerData.first_name ||
+                !customerData.last_name) {
+                message.textContent =
+                    "Ad ve soyad zorunludur.";
                 return;
             }
 
-            if (!/^05[0-9]{9}$/.test(customerData.phone)) {
+            if ((customerData.first_name + " " +
+                 customerData.last_name).length > 120) {
                 message.textContent =
-                    "Telefon 05 ile başlamalı ve 11 rakam olmalıdır.";
+                    "Ad soyad en fazla 120 karakter olabilir.";
+                return;
+            }
+
+            if (customerData.phone &&
+                !/^05[0-9]{9}$/.test(customerData.phone)) {
+                message.textContent =
+                    "Telefon 05 ile baslamali ve 11 rakam olmalidir.";
                 return;
             }
 
@@ -3990,7 +5177,7 @@ document.addEventListener("DOMContentLoaded", function () {
                     );
                 }
 
-                closeModal();
+                closeModal(true);
                 await loadCustomers();
 
                 showToast(
@@ -4050,8 +5237,16 @@ document.addEventListener("DOMContentLoaded", function () {
 
                 editingCustomerId = customerId;
 
-                document.getElementById("customerName").value =
-                    customer.name || "";
+                
+document.getElementById("customerFirstName").value =
+                    customer.first_name || "";
+
+                document.getElementById("customerLastName").value =
+                    customer.last_name || "";
+
+                document.getElementById("customerInsurance").value =
+                    customer.insurance_status || "none";
+
 
                 document.getElementById("customerPhone").value =
                     customer.phone || "";
@@ -4120,7 +5315,7 @@ document.addEventListener("DOMContentLoaded", function () {
         });
 
         confirmDeleteButton.addEventListener("click", async function () {
-            if (customerToDeleteId === null) return;
+            if (customerToDeleteId === null || confirmDeleteButton.disabled) return;
 
             confirmDeleteButton.disabled = true;
             cancelDeleteButton.disabled = true;
@@ -4168,7 +5363,7 @@ document.addEventListener("DOMContentLoaded", function () {
         await loadCustomers();
     }
 
-    // SQLite veritabanından müşterileri getir
+    // PostgreSQL veritabanından müşterileri getir
     async function loadCustomers() {
         try {
             const response = await fetch("/api/customers");
@@ -4233,16 +5428,9 @@ document.addEventListener("DOMContentLoaded", function () {
         }
 
         // Ayarlardan kayıtlı kritik stok sınırını al
-        const settings = getPharmacySettings();
 
-        const criticalLimit = Math.max(
-            0,
-            Number(settings.criticalStockLimit) || 0
-        );
-
-        const lowLimit = criticalLimit + 5;
         const rows = Array.from(tbody.querySelectorAll("tr"))
-            .filter(row => row.cells.length >= 8);
+            .filter(row => getRowProduct(row) !== null);
 
         let totalStock = 0;
         let criticalCount = 0;
@@ -4251,38 +5439,28 @@ document.addEventListener("DOMContentLoaded", function () {
         let inventoryValue = 0;
         let expiryWarningCount = 0;
 
+
         rows.forEach(function (row) {
+            const product = getRowProduct(row);
 
-            const stock = Number(
-                row.cells[2].textContent.trim()
-            ) || 0;
-
-            // Ürün fiyatını oku
-            const priceText = row.cells[3].textContent
-                .replace(/[^\d,.-]/g, "")
-                .replace(/\./g, "")
-                .replace(",", ".");
-
-            const price = Number(priceText) || 0;
+            const stock = Number(product.stock);
+            const price = Number(product.price);
 
             totalStock += stock;
             inventoryValue += stock * price;
 
-            // Ayarlara göre stok sınıflandırması
-            if (stock <= criticalLimit) {
+            const state = getProductStockState(product);
+
+            if (state === "critical") {
                 criticalCount++;
-            } else if (stock <= lowLimit) {
+            } else if (state === "low") {
                 lowCount++;
-            } else {
+            } else if (state === "normal") {
                 normalCount++;
             }
 
-            // Mevcut SKT durumunu kontrol et
-            const expiryText = row.cells[4].textContent.trim();
-            const [day, month, year] = expiryText.split(".");
-
             const expiryStatus = getExpiryStatus(
-                `${year}-${month}-${day}`
+                product.expiry_date
             );
 
             if (expiryStatus.className === "expiry-warning") {
@@ -4304,7 +5482,7 @@ document.addEventListener("DOMContentLoaded", function () {
         setText("reportCriticalStock", criticalCount);
         setText(
             "reportCriticalStockDescription",
-            `Stoku ${criticalLimit} veya daha az olan ürün`
+            "Minimum stok seviyesinde veya altındaki ürünler"
         );
         setText("reportStockQuantity", totalStock);
         setText("reportExpiryWarning", expiryWarningCount);

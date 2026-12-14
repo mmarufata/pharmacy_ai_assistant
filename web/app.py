@@ -1,14 +1,47 @@
-﻿
+
 from flask import Flask, render_template, request, jsonify
-from db.database import get_connection
+
 
 app = Flask(__name__)
+
+from web.auth_routes import register_auth_routes
+register_auth_routes(app)
+from flask import g
+from web.access_control import register_access_control
+register_access_control(app)
+from flask import session, redirect, url_for, make_response
+from web.auth_service import get_authenticated_user
+
+
 
 import re
 
 @app.route("/")
 def home():
-    return render_template("index.html")
+
+    user = get_authenticated_user(session.get("user_id"))
+
+    if user is None:
+        session.clear()
+        return redirect(url_for("login_page"))
+
+    response = make_response(render_template("index.html"))
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+@app.route("/login")
+def login_page():
+
+    user = get_authenticated_user(session.get("user_id"))
+
+    if user is not None:
+        return redirect(url_for("home"))
+
+    response = make_response(render_template("login.html"))
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
 
 
 @app.route("/api/query", methods=["POST"])
@@ -38,256 +71,383 @@ def query():
 # MÜŞTERİ YÖNETİMİ - LİSTELEME
 # ==========================================
 
+
+# ==========================================
+# POSTGRESQL CUSTOMER MANAGEMENT
+# ==========================================
+
+def validate_customer_payload(data, existing=None):
+    if not isinstance(data, dict):
+        raise ValueError("Gecersiz JSON verisi.")
+
+    existing = existing or {}
+
+    def field(key, default=""):
+        value = data.get(key, existing.get(key, default))
+
+        if value is None:
+            return ""
+
+        if not isinstance(value, str):
+            raise ValueError(key + " metin olmalidir.")
+
+        return value.strip()
+
+    if "first_name" in data or "last_name" in data:
+        first_name = field("first_name")
+        last_name = field("last_name")
+
+    elif "name" in data:
+        name = field("name")
+
+        if name == (
+            existing.get("first_name", "") + " " +
+            existing.get("last_name", "")
+        ).strip():
+            first_name = existing["first_name"]
+            last_name = existing["last_name"]
+        else:
+            parts = name.rsplit(None, 1)
+
+            if len(parts) != 2:
+                raise ValueError("Ad ve soyad zorunludur.")
+
+            first_name, last_name = parts
+    else:
+        first_name = field("first_name")
+        last_name = field("last_name")
+
+    if not first_name or not last_name:
+        raise ValueError("Ad ve soyad zorunludur.")
+
+    if len(first_name + " " + last_name) > 120:
+        raise ValueError("Ad soyad en fazla 120 karakter olabilir.")
+
+    phone = field("phone")
+    email = field("email")
+    notes = field("notes")
+    insurance = field("insurance_status", "none")
+
+    if phone and not re.fullmatch(r"05[0-9]{9}", phone):
+        raise ValueError("Telefon 05 ile baslamali ve 11 rakam olmalidir.")
+
+    if email and (
+        len(email) > 254 or
+        not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email)
+    ):
+        raise ValueError("Gecersiz e-posta adresi.")
+
+    if len(notes) > 500:
+        raise ValueError("Notlar en fazla 500 karakter olabilir.")
+
+    if insurance not in ("sgk", "private", "none"):
+        raise ValueError("Gecersiz sigorta durumu.")
+
+    return {
+        "first_name": first_name,
+        "last_name": last_name,
+        "phone": phone or None,
+        "email": email or None,
+        "notes": notes or None,
+        "insurance_status": insurance
+    }
+
+
+def ensure_customer_test_database(conn):
+    from sqlalchemy import text
+
+    db = conn.execute(text(
+        "SELECT current_database()"
+    )).scalar_one()
+
+    if db != "pharmacy_test":
+        raise PermissionError("Musteri yazma islemi sadece test DB icin acik.")
+
+    conn.execute(text("SET LOCAL lock_timeout = '5s'"))
+
+
 @app.route("/api/customers", methods=["GET"])
 def get_customers():
+    from sqlalchemy import text
+    from web.postgres_db import get_engine
+
     try:
-        with get_connection() as connection:
-            customers = connection.execute("""
+        with get_engine().connect() as conn:
+            rows = conn.execute(text("""
                 SELECT
-                    id,
-                    name,
-                    phone,
-                    email,
-                    notes,
+                    customer_id AS id,
+                    customer_id,
+                    first_name,
+                    last_name,
+                    CONCAT(first_name, ' ', last_name) AS name,
+                    insurance_status,
+                    COALESCE(phone, '') AS phone,
+                    COALESCE(email, '') AS email,
+                    COALESCE(notes, '') AS notes,
                     created_at
-                FROM customers
-                ORDER BY id DESC
-            """).fetchall()
+                FROM public.customers
+                ORDER BY first_name, last_name, customer_id
+            """)).mappings().all()
+
+            customers = [dict(row) for row in rows]
 
         return jsonify({
             "success": True,
-            "customers": [dict(customer) for customer in customers]
-        })
+            "customers": customers
+        }), 200
 
     except Exception:
-        app.logger.exception("Müşteriler listelenemedi")
+        app.logger.exception("Customer list error")
 
         return jsonify({
             "success": False,
-            "message": "Müşteriler listelenirken hata oluştu."
+            "message": "Musteriler alinamadi."
         }), 500
+
+
+@app.route("/api/customers", methods=["POST"])
+def add_customer():
+    from sqlalchemy import text
+    from web.postgres_db import get_engine
+
+    try:
+        data = validate_customer_payload(
+            request.get_json(silent=True)
+        )
+
+        with get_engine().begin() as conn:
+            ensure_customer_test_database(conn)
+
+            customer_id = conn.execute(text("""
+                INSERT INTO public.customers (
+                    first_name,
+                    last_name,
+                    phone,
+                    email,
+                    notes,
+                    insurance_status
+                )
+                VALUES (
+                    :first_name,
+                    :last_name,
+                    :phone,
+                    :email,
+                    :notes,
+                    :insurance_status
+                )
+                RETURNING customer_id
+            """), data).scalar_one()
+
+            from web.audit_service import record_action
+
+            record_action(
+                conn, g.current_user["user_id"],
+                "customer_created",
+                "Customer #" + str(customer_id)
+            )
+
+        return jsonify({
+            "success": True,
+            "message": "Musteri basariyla eklendi.",
+            "customer_id": customer_id
+        }), 201
+
+    except ValueError as error:
+        return jsonify({
+            "success": False,
+            "message": str(error)
+        }), 400
+
+    except PermissionError as error:
+        return jsonify({
+            "success": False,
+            "message": str(error)
+        }), 403
+
+    except Exception:
+        app.logger.exception("Customer insert error")
+
+        return jsonify({
+            "success": False,
+            "message": "Musteri eklenemedi."
+        }), 500
+
+
+@app.route("/api/customers/<int:customer_id>", methods=["PUT"])
+def update_customer(customer_id):
+    from sqlalchemy import text
+    from web.postgres_db import get_engine
+
+    try:
+        with get_engine().begin() as conn:
+            ensure_customer_test_database(conn)
+
+            existing = conn.execute(text("""
+                SELECT first_name, last_name,
+                       phone, email, notes, insurance_status
+                FROM public.customers
+                WHERE customer_id = :id
+                FOR UPDATE
+            """), {"id": customer_id}).mappings().first()
+
+            if existing is None:
+                return jsonify({
+                    "success": False,
+                    "message": "Musteri bulunamadi."
+                }), 404
+
+            data = validate_customer_payload(
+                request.get_json(silent=True),
+                dict(existing)
+            )
+
+            data["customer_id"] = customer_id
+
+            conn.execute(text("""
+                UPDATE public.customers
+                SET first_name = :first_name,
+                    last_name = :last_name,
+                    phone = :phone,
+                    email = :email,
+                    notes = :notes,
+                    insurance_status = :insurance_status
+                WHERE customer_id = :customer_id
+            """), data)
+
+            from web.audit_service import record_action
+
+            record_action(
+                conn, g.current_user["user_id"],
+                "customer_updated",
+                "Customer #" + str(customer_id)
+            )
+
+        return jsonify({
+            "success": True,
+            "message": "Musteri bilgileri guncellendi."
+        }), 200
+
+    except ValueError as error:
+        return jsonify({
+            "success": False,
+            "message": str(error)
+        }), 400
+
+    except PermissionError as error:
+        return jsonify({
+            "success": False,
+            "message": str(error)
+        }), 403
+
+    except Exception:
+        app.logger.exception("Customer update error")
+
+        return jsonify({
+            "success": False,
+            "message": "Musteri guncellenemedi."
+        }), 500
+
+
+@app.route("/api/customers/<int:customer_id>", methods=["DELETE"])
+def delete_customer(customer_id):
+    from sqlalchemy import text
+    from sqlalchemy.exc import IntegrityError
+    from web.postgres_db import get_engine
+
+    try:
+        with get_engine().begin() as conn:
+            ensure_customer_test_database(conn)
+
+            customer = conn.execute(text("""
+                SELECT customer_id
+                FROM public.customers
+                WHERE customer_id = :id
+                FOR UPDATE
+            """), {"id": customer_id}).scalar_one_or_none()
+
+            if customer is None:
+                return jsonify({
+                    "success": False,
+                    "message": "Musteri bulunamadi."
+                }), 404
+
+            has_history = conn.execute(text("""
+                SELECT
+                    EXISTS (
+                        SELECT 1 FROM public.sales
+                        WHERE customer_id = :id
+                    )
+                    OR
+                    EXISTS (
+                        SELECT 1 FROM public.prescriptions
+                        WHERE customer_id = :id
+                    )
+            """), {"id": customer_id}).scalar_one()
+
+            if has_history:
+                return jsonify({
+                    "success": False,
+                    "message": (
+                        "Satis veya recete gecmisi bulunan "
+                        "musteri silinemez."
+                    )
+                }), 409
+
+            conn.execute(text("""
+                DELETE FROM public.customers
+                WHERE customer_id = :id
+            """), {"id": customer_id})
+
+            from web.audit_service import record_action
+
+            record_action(
+                conn, g.current_user["user_id"],
+                "customer_deleted",
+                "Customer #" + str(customer_id)
+            )
+
+        return jsonify({
+            "success": True,
+            "message": "Musteri basariyla silindi."
+        }), 200
+
+    except PermissionError as error:
+        return jsonify({
+            "success": False,
+            "message": str(error)
+        }), 403
+
+    except IntegrityError:
+        return jsonify({
+            "success": False,
+            "message": "Bagli kayitlari bulunan musteri silinemez."
+        }), 409
+
+    except Exception:
+        app.logger.exception("Customer delete error")
+
+        return jsonify({
+            "success": False,
+            "message": "Musteri silinemedi."
+        }), 500
+
+
 
 
 # ==========================================
 # MÜŞTERİ YÖNETİMİ - EKLEME
 # ==========================================
 
-@app.route("/api/customers", methods=["POST"])
-def add_customer():
-    try:
-        data = request.get_json(silent=True) or {}
-
-        if not isinstance(data, dict):
-            return jsonify({
-                "success": False,
-                "message": "Geçersiz veri formatı."
-            }), 400
-
-        name = str(data.get("name") or "").strip()
-        phone = str(data.get("phone") or "").strip()
-        email = str(data.get("email") or "").strip()
-        notes = str(data.get("notes") or "").strip()
-
-        if not name or not phone:
-            return jsonify({
-                "success": False,
-                "message": "Ad soyad ve telefon zorunludur."
-            }), 400
-
-        
-        if len(name) < 2 or len(name) > 120:
-            return jsonify({
-                "success": False,
-                "message": "Ad soyad 2-120 karakter olmalıdır."
-            }), 400
-
-        if not re.fullmatch(r"05[0-9]{9}", phone):
-            return jsonify({
-                "success": False,
-                "message": "Telefon 05 ile başlamalı ve 11 rakam olmalıdır."
-            }), 400
-
-        if len(notes) > 500:
-            return jsonify({
-                "success": False,
-                "message": "Notlar en fazla 500 karakter olabilir."
-            }), 400
-
-
-        with get_connection() as connection:
-            cursor = connection.execute("""
-                INSERT INTO customers (name, phone, email, notes)
-                VALUES (?, ?, ?, ?)
-            """, (name, phone, email, notes))
-
-            customer_id = cursor.lastrowid
-
-        return jsonify({
-            "success": True,
-            "message": "Müşteri başarıyla eklendi.",
-            "customer_id": customer_id
-        }), 201
-
-    except Exception:
-        app.logger.exception("Müşteri eklenemedi")
-
-        return jsonify({
-            "success": False,
-            "message": "Müşteri eklenirken hata oluştu."
-        }), 500
 
 # ==========================================
 # MÜŞTERİ YÖNETİMİ - SİLME API
 # ==========================================
 
-@app.route("/api/customers/<int:customer_id>", methods=["DELETE"])
-def delete_customer(customer_id):
-    try:
-        with get_connection() as connection:
-
-            # Önce müşteri mevcut mu kontrol et
-            customer = connection.execute("""
-                SELECT id, name
-                FROM customers
-                WHERE id = ?
-            """, (customer_id,)).fetchone()
-
-            if customer is None:
-                return jsonify({
-                    "success": False,
-                    "message": "Müşteri bulunamadı."
-                }), 404
-
-            # Müşterinin satış geçmişi var mı?
-            sale = connection.execute("""
-                SELECT id
-                FROM sales
-                WHERE customer_id = ?
-                LIMIT 1
-            """, (customer_id,)).fetchone()
-
-            if sale is not None:
-                return jsonify({
-                    "success": False,
-                    "message": (
-                        "Bu müşterinin satış geçmişi bulunduğu için "
-                        "silme işlemi yapılamaz."
-                    )
-                }), 409
-
-            # Satış geçmişi yoksa müşteriyi sil
-            connection.execute("""
-                DELETE FROM customers
-                WHERE id = ?
-            """, (customer_id,))
-
-        return jsonify({
-            "success": True,
-            "message": "Müşteri başarıyla silindi."
-        }), 200
-
-    except Exception:
-        app.logger.exception("Müşteri silinemedi")
-
-        return jsonify({
-            "success": False,
-            "message": "Müşteri silinirken hata oluştu."
-        }), 500
 
 # ==========================================
 # MÜŞTERİ YÖNETİMİ - GÜNCELLEME API
 # ==========================================
 
-@app.route("/api/customers/<int:customer_id>", methods=["PUT"])
-def update_customer(customer_id):
-    try:
-        data = request.get_json(silent=True)
-
-        if not isinstance(data, dict):
-            return jsonify({
-                "success": False,
-                "message": "Geçerli JSON verisi gönderilmelidir."
-            }), 400
-
-        name = data.get("name")
-        phone = data.get("phone")
-        email = data.get("email", "")
-        notes = data.get("notes", "")
-
-        # Önce veri tiplerini kontrol et
-        if not isinstance(name, str) or not name.strip():
-            return jsonify({
-                "success": False,
-                "message": "Ad soyad zorunludur."
-            }), 400
-
-        if not isinstance(phone, str) or not phone.strip():
-            return jsonify({
-                "success": False,
-                "message": "Telefon numarası zorunludur."
-            }), 400
-
-        if not isinstance(email, str) or not isinstance(notes, str):
-            return jsonify({
-                "success": False,
-                "message": "E-posta ve notlar metin olmalıdır."
-            }), 400
-
-        name = name.strip()
-        phone = phone.strip()
-        email = email.strip()
-        notes = notes.strip()
-
-        # Ad soyad uzunluk kontrolü
-        if len(name) < 2 or len(name) > 120:
-            return jsonify({
-                "success": False,
-                "message": "Ad soyad 2-120 karakter olmalıdır."
-            }), 400
-
-        # Telefon numarası kontrolü
-        if not re.fullmatch(r"05[0-9]{9}", phone):
-            return jsonify({
-                "success": False,
-                "message": "Telefon 05 ile başlamalı ve 11 rakam olmalıdır."
-            }), 400
-
-        # Not uzunluğu kontrolü
-        if len(notes) > 500:
-            return jsonify({
-                "success": False,
-                "message": "Notlar en fazla 500 karakter olabilir."
-            }), 400
-
-        # Müşteri bilgilerini güncelle
-        with get_connection() as connection:
-            cursor = connection.execute("""
-                UPDATE customers
-                SET name = ?,
-                    phone = ?,
-                    email = ?,
-                    notes = ?
-                WHERE id = ?
-            """, (name, phone, email, notes, customer_id))
-
-            if cursor.rowcount == 0:
-                return jsonify({
-                    "success": False,
-                    "message": "Müşteri bulunamadı."
-                }), 404
-
-        return jsonify({
-            "success": True,
-            "message": "Müşteri bilgileri başarıyla güncellendi."
-        }), 200
-
-    except Exception:
-        app.logger.exception("Müşteri güncellenemedi")
-
-        return jsonify({
-            "success": False,
-            "message": "Müşteri güncellenirken hata oluştu."
-        }), 500
 
 # ==========================================
 # ÜRÜN YÖNETİMİ - LİSTELEME API
@@ -297,47 +457,58 @@ def update_customer(customer_id):
 def get_products():
     try:
         from datetime import date
+        from sqlalchemy import text
+        from web.postgres_db import get_connection as pg_connection
 
         today = date.today()
 
-        with get_connection() as connection:
-            products = connection.execute("""
+        with pg_connection() as connection:
+            products = connection.execute(text("""
                 SELECT
-                    id,
+                    product_id AS id,
                     barcode,
                     name,
-                    stock,
+                    category,
+                    stock_quantity AS stock,
+                    min_stock_level,
                     price,
-                    expiry_date
-                FROM products
-                ORDER BY id DESC
-            """).fetchall()
+                    expiry_date,
+                    supplier_id
+                FROM public.products
+                WHERE COALESCE(
+                    (to_jsonb(products)->>'is_active')::boolean,
+                    TRUE
+                )
+                ORDER BY product_id DESC
+            """)).mappings().all()
 
         product_list = []
 
         for product in products:
             item = dict(product)
+            expiry = item["expiry_date"]
 
-            try:
-                expiry = date.fromisoformat(item["expiry_date"])
+            item["price"] = float(item["price"])
+            item["expiry_date"] = (
+                expiry.isoformat() if expiry else None
+            )
+
+            if expiry is None:
+                days_left = None
+                expiry_status = "unknown"
+                expiry_label = "Tarih Belirtilmemis"
+            else:
                 days_left = (expiry - today).days
 
                 if days_left < 0:
                     expiry_status = "expired"
-                    expiry_label = "SKT Geçmiş"
-
+                    expiry_label = "SKT Gecmis"
                 elif days_left <= 30:
                     expiry_status = "warning"
-                    expiry_label = "SKT Yaklaşıyor"
-
+                    expiry_label = "SKT Yaklasiyor"
                 else:
                     expiry_status = "safe"
                     expiry_label = "SKT Uygun"
-
-            except (ValueError, TypeError):
-                days_left = None
-                expiry_status = "unknown"
-                expiry_label = "Tarih Geçersiz"
 
             item["days_left"] = days_left
             item["expiry_status"] = expiry_status
@@ -348,14 +519,14 @@ def get_products():
         return jsonify({
             "success": True,
             "products": product_list
-        })
+        }), 200
 
     except Exception:
-        app.logger.exception("Ürünler listelenemedi")
+        app.logger.exception("PostgreSQL urunleri listelenemedi")
 
         return jsonify({
             "success": False,
-            "message": "Ürünler listelenirken bir hata oluştu."
+            "message": "Urunler listelenirken hata olustu."
         }), 500
 
 # ==========================================
@@ -367,47 +538,44 @@ def stock_analysis():
     from datetime import date
 
     try:
-        with get_connection() as connection:
+        from sqlalchemy import text
+        from web.postgres_db import get_engine
+        from web.settings_service import read_settings
 
-            # ECZANE AYARLARINI VERITABANINDAN OKU
-            settings = connection.execute("""
-                SELECT critical_stock_limit, expiry_warning_days
-                FROM settings
-                WHERE id = 1
-            """).fetchone()
+        settings = read_settings()
 
-            critical_limit = (
-                int(settings["critical_stock_limit"])
-                if settings else 8
-            )
+        critical_limit = int(settings["criticalStockLimit"])
+        expiry_warning_days = int(settings["expiryWarningDays"])
 
-            expiry_warning_days = (
-                int(settings["expiry_warning_days"])
-                if settings else 30
-            )
-
-            # URUNLER VE SON 30 GUNLUK SATISLAR
-            rows = connection.execute("""
+        with get_engine().connect() as connection:
+            rows = connection.execute(text("""
                 SELECT
-                    p.id,
+                    p.product_id AS id,
                     p.name,
-                    p.stock,
+                    p.stock_quantity AS stock,
+                    p.min_stock_level,
                     p.expiry_date,
-                    COALESCE(SUM(
-                        CASE
-                            WHEN s.status = 'completed'
-                             AND s.sale_date >= datetime(
-                                 'now', 'localtime', '-30 days'
-                             )
-                            THEN s.quantity
-                            ELSE 0
-                        END
-                    ), 0) AS sold_last_30_days
-                FROM products p
-                LEFT JOIN sales s ON s.product_id = p.id
-                GROUP BY p.id, p.name, p.stock, p.expiry_date
+                    COALESCE(
+                        SUM(si.quantity) FILTER (
+                            WHERE s.status = 'completed'
+                            AND s.sale_date >=
+                                CURRENT_TIMESTAMP - INTERVAL '30 days'
+                        ), 0
+                    ) AS sold_last_30_days
+                FROM public.products p
+                LEFT JOIN public.sale_items si
+                    ON si.product_id = p.product_id
+                LEFT JOIN public.sales s
+                    ON s.sale_id = si.sale_id
+                WHERE p.is_active = TRUE
+                GROUP BY
+                    p.product_id,
+                    p.name,
+                    p.stock_quantity,
+                    p.min_stock_level,
+                    p.expiry_date
                 ORDER BY p.name
-            """).fetchall()
+            """)).mappings().all()
 
         analyses = []
 
@@ -415,6 +583,7 @@ def stock_analysis():
             product = dict(row)
 
             stock = int(product["stock"] or 0)
+            product_min_stock = int(product["min_stock_level"])
             sold = int(product["sold_last_30_days"] or 0)
             daily_average = sold / 30
 
@@ -423,7 +592,7 @@ def stock_analysis():
             today = date.today()
 
             if expiry_date:
-                expiry = date.fromisoformat(expiry_date)
+                expiry = (expiry_date if isinstance(expiry_date, date) else date.fromisoformat(expiry_date))
                 days_until_expiry = (expiry - today).days
             else:
                 days_until_expiry = None
@@ -452,7 +621,7 @@ def stock_analysis():
                 estimated_days = 0
                 risk = "Kritik"
 
-            elif stock <= critical_limit:
+            elif stock <= product_min_stock:
                 estimated_days = (
                     round(stock / daily_average, 1)
                     if daily_average > 0 else None
@@ -504,7 +673,7 @@ def stock_analysis():
                 )
 
             
-            elif daily_average == 0 and stock <= critical_limit:
+            elif daily_average == 0 and stock <= product_min_stock:
                 recommendation = (
                     "Kritik stok seviyesi. "
                     "Satış geçmişi yetersiz; manuel sipariş kontrolü yapın."
@@ -519,7 +688,7 @@ def stock_analysis():
                 suggested_order = 0
 
             elif (
-                stock <= critical_limit
+                stock <= product_min_stock
                 or estimated_days <= 7
             ):
                 suggested_order = max(
@@ -554,6 +723,7 @@ def stock_analysis():
                 "product_id": product["id"],
                 "product_name": product["name"],
                 "current_stock": stock,
+                "min_stock_level": product_min_stock,
                 "sold_last_30_days": sold,
                 "daily_average_sales": round(daily_average, 2),
                 "estimated_days_remaining": estimated_days,
@@ -583,81 +753,56 @@ def stock_analysis():
 
 @app.route("/api/products", methods=["POST"])
 def add_product():
-    data = request.get_json(silent=True) or {}
+    from sqlalchemy.exc import IntegrityError
+    from web.product_service import create_product
 
-    barcode = str(data.get("barcode") or "").strip()
-    name = str(data.get("name") or "").strip()
-    expiry_date = str(data.get("expiry_date") or "").strip()
-
-    try:
-        stock = int(data.get("stock"))
-        price = float(data.get("price"))
-    except (TypeError, ValueError, OverflowError):
-        return jsonify({
-            "success": False,
-            "message": "Stok ve fiyat geçerli sayılar olmalıdır."
-        }), 400
-
-    if not barcode or not name or not expiry_date:
-        return jsonify({
-            "success": False,
-            "message": "Barkod, ürün adı ve SKT zorunludur."
-        }), 400
-
-    if stock < 0 or price < 0:
-        return jsonify({
-            "success": False,
-            "message": "Stok ve fiyat negatif olamaz."
-        }), 400
+    data = request.get_json(silent=True)
 
     try:
-        from datetime import date
-        
-        parsed_date = date.fromisoformat(expiry_date)
-
-        if (
-            len(expiry_date) != 10
-            or parsed_date.isoformat() != expiry_date
-            or not (2000 <= parsed_date.year <= 2100)
-        ):
-            raise ValueError("Geçersiz SKT yılı")
-
-    except ValueError:
-        return jsonify({
-            "success": False,
-            "message": "SKT YYYY-MM-DD formatında olmalıdır."
-        }), 400
-
-    try:
-        with get_connection() as connection:
-            cursor = connection.execute("""
-                INSERT INTO products
-                    (barcode, name, stock, price, expiry_date)
-                VALUES (?, ?, ?, ?, ?)
-            """, (barcode, name, stock, price, expiry_date))
-
-            product_id = cursor.lastrowid
+        product_id = create_product(data, user_id=g.current_user["user_id"])
 
         return jsonify({
             "success": True,
-            "message": "Ürün başarıyla kaydedildi.",
+            "message": "?r?n ba?ar?yla kaydedildi.",
             "product_id": product_id
         }), 201
 
-    except Exception as error:
-        import sqlite3
+    except ValueError as error:
+        return jsonify({
+            "success": False,
+            "message": str(error)
+        }), 400
 
-        if isinstance(error, sqlite3.IntegrityError):
-            return jsonify({
-                "success": False,
-                "message": "Bu barkod zaten kayıtlı veya ürün bilgileri geçersiz."
-            }), 409
+    except IntegrityError as error:
+        code = getattr(error.orig, "sqlstate", None)
 
-        app.logger.exception("Ürün kaydedilemedi")
+        if code == "23505":
+            message = "Bu barkod zaten kay?tl?."
+            status = 409
+
+        elif code == "23503":
+            message = "Se?ilen tedarik?i bulunamad?."
+            status = 400
+
+        elif code == "23514":
+            message = "?r?n bilgileri veritaban? kurallar?na uygun de?il."
+            status = 400
+
+        else:
+            message = "?r?n kayd? veri b?t?nl??? nedeniyle olu?turulamad?."
+            status = 409
 
         return jsonify({
             "success": False,
-            "message": "Ürün kaydedilirken bir hata oluştu."
+            "message": message
+        }), status
+
+    except Exception:
+        app.logger.exception("PostgreSQL ?r?n kay?t hatas?")
+
+        return jsonify({
+            "success": False,
+            "message": "?r?n kaydedilirken bir hata olu?tu."
         }), 500
 
     # ==========================================
@@ -666,113 +811,77 @@ def add_product():
 
 @app.route("/api/products/<int:product_id>", methods=["PUT"])
 def update_product(product_id):
+    from sqlalchemy.exc import IntegrityError
+    from web.product_service import update_product as pg_update_product
+
     data = request.get_json(silent=True)
 
-    if not isinstance(data, dict):
-        return jsonify({
-            "success": False,
-            "message": "Geçerli JSON verisi gönderilmelidir."
-        }), 400
-
-    allowed_fields = {
-        "barcode", "name", "stock", "price", "expiry_date"
-    }
-
-    fields = []
-    values = []
-
-    for field in allowed_fields:
-        if field not in data:
-            continue
-
-        value = data[field]
-
-        if field in ("barcode", "name"):
-            if not isinstance(value, str) or not value.strip():
-                return jsonify({
-                    "success": False,
-                    "message": f"{field} boş olamaz."
-                }), 400
-            value = value.strip()
-
-        elif field == "stock":
-            if type(value) is not int or value < 0:
-                return jsonify({
-                    "success": False,
-                    "message": "Stok negatif olmayan tam sayı olmalıdır."
-                }), 400
-
-        elif field == "price":
-            if type(value) not in (int, float) or not 0 <= value < float("inf"):
-                return jsonify({
-                    "success": False,
-                    "message": "Fiyat geçerli ve negatif olmayan sayı olmalıdır."
-                }), 400
-
-        
-        elif field == "expiry_date":
-            from datetime import date
-            try:
-                if not isinstance(value, str):
-                    raise ValueError("SKT metin olmalıdır")
-
-                parsed_date = date.fromisoformat(value)
-
-                if (
-                    len(value) != 10
-                    or parsed_date.isoformat() != value
-                    or not (2000 <= parsed_date.year <= 2100)
-                ):
-                    raise ValueError("Geçersiz SKT yılı")
-
-            except (TypeError, ValueError):
-                return jsonify({
-                    "success": False,
-                    "message": "SKT YYYY-MM-DD formatında olmalıdır."
-                }), 400
-
-
-        fields.append(f"{field} = ?")
-        values.append(value)
-
-    if not fields:
-        return jsonify({
-            "success": False,
-            "message": "Güncellenecek alan bulunamadı."
-        }), 400
-
     try:
-        with get_connection() as connection:
-            cursor = connection.execute(
-                f"UPDATE products SET {', '.join(fields)} WHERE id = ?",
-                values + [product_id]
-            )
 
-            if cursor.rowcount == 0:
-                return jsonify({
-                    "success": False,
-                    "message": "Ürün bulunamadı."
-                }), 404
+        result = pg_update_product(product_id, data, user_id=g.current_user["user_id"])
+
+        if result is None:
+            return jsonify({
+                "success": False,
+                "message": "\u00dcr\u00fcn bulunamad\u0131."
+            }), 404
 
         return jsonify({
             "success": True,
-            "message": "Ürün başarıyla güncellendi."
-        })
+            "message": "\u00dcr\u00fcn ba\u015far\u0131yla g\u00fcncellendi.",
+            **result
+        }), 200
 
-    except Exception as error:
-        import sqlite3
-
-        if isinstance(error, sqlite3.IntegrityError):
-            return jsonify({
-                "success": False,
-                "message": "Barkod zaten kayıtlı veya bilgiler geçersiz."
-            }), 409
-
-        app.logger.exception("Ürün güncellenemedi")
+    except ValueError as error:
 
         return jsonify({
             "success": False,
-            "message": "Ürün güncellenirken hata oluştu."
+            "message": str(error)
+        }), 400
+
+    except IntegrityError as error:
+
+        code = getattr(error.orig, "sqlstate", None)
+
+        if code == "23505":
+            message = "Bu barkod zaten kay\u0131tl\u0131."
+            status = 409
+
+        elif code == "23503":
+            message = "Se\u00e7ilen tedarik\u00e7i bulunamad\u0131."
+            status = 400
+
+        elif code == "23514":
+            message = (
+                "\u00dcr\u00fcn bilgileri veritaban\u0131 "
+                "kurallar\u0131na uygun de\u011fil."
+            )
+            status = 400
+
+        else:
+            message = (
+                "Veri b\u00fct\u00fcnl\u00fc\u011f\u00fc "
+                "nedeniyle g\u00fcncelleme yap\u0131lamad\u0131."
+            )
+            status = 409
+
+        return jsonify({
+            "success": False,
+            "message": message
+        }), status
+
+    except Exception:
+
+        app.logger.exception(
+            "PostgreSQL product update error"
+        )
+
+        return jsonify({
+            "success": False,
+            "message": (
+                "\u00dcr\u00fcn g\u00fcncellenirken "
+                "bir hata olu\u015ftu."
+            )
         }), 500
 
     # ==========================================
@@ -782,44 +891,51 @@ def update_product(product_id):
 @app.route("/api/products/<int:product_id>", methods=["DELETE"])
 
 def delete_product(product_id):
+    from sqlalchemy.exc import DBAPIError, IntegrityError
+    from web.product_service import delete_product as pg_delete_product
+
     try:
-        with get_connection() as connection:
-            sales_count = connection.execute(
-                "SELECT COUNT(*) FROM sales WHERE product_id = ?",
-                (product_id,)
-            ).fetchone()[0]
+        result = pg_delete_product(product_id, user_id=g.current_user["user_id"])
+        status = result.pop("status")
+        return jsonify(result), status
 
-            if sales_count > 0:
-                return jsonify({
-                    "success": False,
-                    "message": (
-                        f"Bu ürüne ait {sales_count} satış kaydı bulunduğu "
-                        "için ürün silinemez. Satış geçmişi korunmalıdır."
-                    )
-                }), 409
-
-            cursor = connection.execute(
-                "DELETE FROM products WHERE id = ?",
-                (product_id,)
-            )
-
-            if cursor.rowcount == 0:
-                return jsonify({
-                    "success": False,
-                    "message": "Ürün bulunamadı."
-                }), 404
-
+    except ValueError as error:
         return jsonify({
-            "success": True,
-            "message": "Ürün başarıyla silindi."
-        })
+            "success": False,
+            "message": str(error)
+        }), 400
 
-    except Exception:
-        app.logger.exception("Ürün silinemedi")
+    except IntegrityError:
+        return jsonify({
+            "success": False,
+            "message": "Veri butunlugu nedeniyle urun silinemedi."
+        }), 409
+
+    except DBAPIError as error:
+        code = (
+            getattr(error.orig, "sqlstate", None)
+            or getattr(error.orig, "pgcode", None)
+        )
+
+        if code in ("55P03", "40P01", "40001"):
+            return jsonify({
+                "success": False,
+                "message": "Urun su anda islem goruyor. Tekrar deneyiniz."
+            }), 409
+
+        app.logger.exception("PostgreSQL product delete error")
 
         return jsonify({
             "success": False,
-            "message": "Ürün silinirken bir hata oluştu."
+            "message": "Urun silinirken hata olustu."
+        }), 500
+
+    except Exception:
+        app.logger.exception("PostgreSQL product delete error")
+
+        return jsonify({
+            "success": False,
+            "message": "Urun silinirken hata olustu."
         }), 500
 
 
@@ -829,55 +945,54 @@ def delete_product(product_id):
 
 @app.route("/api/sales/<int:sale_id>/refund", methods=["POST"])
 def refund_sale(sale_id):
+    from sqlalchemy.exc import DBAPIError, IntegrityError
+    from web.sales_service import (
+        refund_sale as pg_refund_sale,
+        SaleError
+    )
+
     try:
-        with get_connection() as connection:
-            # Es zamanli iadelerde stok tekrarini onle
-            connection.execute("BEGIN IMMEDIATE")
+        result = pg_refund_sale(sale_id, user_id=g.current_user["user_id"])
 
-            sale = connection.execute("""
-                SELECT id, product_id, quantity, status
-                FROM sales
-                WHERE id = ?
-            """, (sale_id,)).fetchone()
+        return jsonify(result), 200
 
-            if sale is None:
-                return jsonify({
-                    "success": False,
-                    "message": "Satış bulunamadı."
-                }), 404
-
-            if sale["status"] == "refunded":
-                return jsonify({
-                    "success": False,
-                    "message": "Bu satış daha önce iade edilmiş."
-                }), 409
-
-            connection.execute("""
-                UPDATE sales
-                SET status = 'refunded'
-                WHERE id = ?
-            """, (sale_id,))
-
-            cursor=connection.execute("""
-                UPDATE products
-                SET stock = stock + ?
-                WHERE id = ?
-            """, (sale["quantity"], sale["product_id"]))
-
-            if cursor.rowcount != 1:
-                raise ValueError("İade edilecek ürün bulunamadı.")
-            
+    except SaleError as error:
         return jsonify({
-            "success": True,
-            "message": "Satış başarıyla iade edildi. Ürün stoğa eklendi."
-        })
+            "success": False,
+            "message": str(error)
+        }), error.status
 
-    except Exception:
-        app.logger.exception("Satış iade işlemi başarısız")
+    except IntegrityError:
+        return jsonify({
+            "success": False,
+            "message": "Iade veri butunlugu hatasi."
+        }), 409
+
+    except DBAPIError as error:
+        code = (
+            getattr(error.orig, "sqlstate", None)
+            or getattr(error.orig, "pgcode", None)
+        )
+
+        if code in ("55P03", "40P01", "40001"):
+            return jsonify({
+                "success": False,
+                "message": "Satis su anda islem goruyor."
+            }), 409
+
+        app.logger.exception("PostgreSQL refund error")
 
         return jsonify({
             "success": False,
-            "message": "İade işlemi sırasında bir hata oluştu."
+            "message": "Iade islemi tamamlanamadi."
+        }), 500
+
+    except Exception:
+        app.logger.exception("Refund error")
+
+        return jsonify({
+            "success": False,
+            "message": "Iade sirasinda hata olustu."
         }), 500
 
     # ==========================================
@@ -886,140 +1001,57 @@ def refund_sale(sale_id):
 
 @app.route("/api/sales", methods=["POST"])
 def create_sale():
+    from sqlalchemy.exc import DBAPIError, IntegrityError
+    from web.sales_service import (
+        create_sale as pg_create_sale,
+        SaleError
+    )
+
     try:
         data = request.get_json(silent=True)
 
-        if not isinstance(data, dict):
-            return jsonify({
-                "success": False,
-                "message": "Geçerli JSON verisi gönderilmedi."
-            }), 400
+        # Temporary test actor. Replace with authenticated user.
+        result = pg_create_sale(data, user_id=g.current_user["user_id"])
 
-        product_id = data.get("product_id")
-        quantity = data.get("quantity")
-        customer_id = data.get("customer_id")
+        return jsonify(result), 201
 
-        if (
-            type(product_id) is not int
-            or product_id <= 0
-            or type(quantity) is not int
-            or quantity <= 0
-        ):
-            return jsonify({
-                "success": False,
-                "message": "Geçerli ürün ID ve miktar girin."
-            }), 400
-        
-                
-           
-        if customer_id is not None and (
-            type(customer_id) is not int or customer_id <= 0
-        ):
-            return jsonify({
-                "success": False,
-                "message": "Geçerli bir müşteri ID girin."
-            }), 400
-
-
-        with get_connection() as connection:
-            # Yazma işlemini baştan kilitleyerek stok yarışını önle
-            connection.execute("BEGIN IMMEDIATE")
-
-            if customer_id is not None:
-                customer = connection.execute(
-                    "SELECT id FROM customers WHERE id = ?",
-                    (customer_id,)
-                ).fetchone()
-
-                if customer is None:
-                    return jsonify({
-                        "success": False,
-                        "message": "Seçilen müşteri bulunamadı."
-                    }), 404
-
-            product = connection.execute(
-                "SELECT id, stock, price, expiry_date FROM products WHERE id = ?",
-                (product_id,)
-            ).fetchone()
-
-            if product is None:
-                return jsonify({
-                    "success": False,
-                    "message": "Ürün bulunamadı."
-                }), 404
-
-            
-            # Son kullanma tarihi kontrolü
-            from datetime import date
-
-            try:
-                expiry_date = date.fromisoformat(product["expiry_date"])
-            except (TypeError, ValueError):
-                return jsonify({
-                    "success": False,
-                    "message": "Ürünün son kullanma tarihi geçersiz."
-                }), 400
-
-            if expiry_date < date.today():
-                return jsonify({
-                    "success": False,
-                    "message": "Son kullanma tarihi geçmiş ürün satılamaz."
-                }), 400
-
-
-            if product["stock"] < quantity:
-                return jsonify({
-                    "success": False,
-                    "message": "Yetersiz stok."
-                }), 400
-
-            unit_price = product["price"]
-            total_price = round(unit_price * quantity, 2)
-
-            connection.execute(
-                "UPDATE products SET stock = stock - ? WHERE id = ?",
-                (quantity, product_id)
-            )
-
-         
-            cursor = connection.execute("""
-                INSERT INTO sales (
-                    product_id,
-                    quantity,
-                    unit_price,
-                    total_price,
-                    customer_id,
-                    sale_date
-                    )
-                    VALUES (?, ?, ?, ?, ?, datetime('now', 'localtime'))
-
-            """, (
-                product_id,
-                quantity,
-                unit_price,
-                total_price,
-                customer_id
-            ))
-
-
-            sale_id = cursor.lastrowid
-            remaining_stock = product["stock"] - quantity
-
+    except SaleError as error:
         return jsonify({
-            "success": True,
-            "message": "Satış başarıyla kaydedildi.",
-            "sale_id": sale_id,
-            "customer_id": customer_id,
-            "remaining_stock": remaining_stock,
-            "total_price": total_price
-        }), 201
+            "success": False,
+            "message": str(error)
+        }), error.status
 
-    except Exception:
-        app.logger.exception("Satış oluşturulamadı")
+    except IntegrityError:
+        return jsonify({
+            "success": False,
+            "message": "Satis veri butunlugu hatasi."
+        }), 409
+
+    except DBAPIError as error:
+        code = (
+            getattr(error.orig, "sqlstate", None)
+            or getattr(error.orig, "pgcode", None)
+        )
+
+        if code in ("55P03", "40P01", "40001"):
+            return jsonify({
+                "success": False,
+                "message": "Urun su anda islem goruyor. Tekrar deneyiniz."
+            }), 409
+
+        app.logger.exception("PostgreSQL sale error")
 
         return jsonify({
             "success": False,
-            "message": "Satış sırasında bir hata oluştu."
+            "message": "Satis kaydedilemedi."
+        }), 500
+
+    except Exception:
+        app.logger.exception("Sale creation error")
+
+        return jsonify({
+            "success": False,
+            "message": "Satis sirasinda hata olustu."
         }), 500
 
     
@@ -1029,88 +1061,154 @@ def create_sale():
 
 @app.route("/api/sales", methods=["GET"])
 def get_sales():
-    try:
-        with get_connection() as connection:
+    from sqlalchemy import text
+    from web.postgres_db import get_connection as pg_connection
 
-            rows = connection.execute("""
+    try:
+        with pg_connection() as conn:
+
+            rows = conn.execute(text("""
                 SELECT
-                    s.id,
+                    s.sale_id AS id,
+                    si.sale_item_id,
+                    p.product_id,
                     p.name AS product_name,
-                    p.barcode AS barcode,
-                    s.quantity,
-                    s.unit_price,
-                    s.total_price,
+                    p.barcode,
+                    si.quantity,
+                    si.unit_price,
+                    si.line_total AS total_price,
                     s.sale_date,
                     s.status,
                     s.customer_id,
-                    c.name AS customer_name
-                FROM sales s
-                JOIN products p ON s.product_id = p.id
-                LEFT JOIN customers c ON s.customer_id = c.id
-                ORDER BY s.id DESC
-            """).fetchall()
+                    CASE
+                        WHEN c.customer_id IS NULL THEN NULL
+                        ELSE CONCAT(c.first_name, ' ', c.last_name)
+                    END AS customer_name,
+                    pay.payment_method
+                FROM public.sales s
+                JOIN public.sale_items si
+                    ON si.sale_id = s.sale_id
+                JOIN public.products p
+                    ON p.product_id = si.product_id
+                LEFT JOIN public.customers c
+                    ON c.customer_id = s.customer_id
+                LEFT JOIN public.payments pay
+                    ON pay.sale_id = s.sale_id
+                ORDER BY s.sale_id DESC, si.sale_item_id DESC
+            """)).mappings().all()
+
+            sales = []
+
+            for row in rows:
+                item = dict(row)
+
+                item["unit_price"] = float(item["unit_price"])
+                item["total_price"] = float(item["total_price"])
+
+                item["sale_date"] = item["sale_date"].isoformat(
+                    sep=" ", timespec="seconds"
+                )
+
+                sales.append(item)
 
         return jsonify({
             "success": True,
-            "sales": [dict(row) for row in rows]
+            "sales": sales
         }), 200
 
     except Exception:
-        app.logger.exception("Satış geçmişi alınamadı")
+        app.logger.exception("PostgreSQL sales history error")
 
         return jsonify({
             "success": False,
-            "message": "Satış geçmişi alınamadı."
+            "message": "Satis gecmisi alinamadi."
         }), 500
 
 # ==========================================
 # GÜNLÜK SATIŞ RAPORU API
 # ==========================================
 
-@app.route("/api/reports/daily", methods=["GET"])
-def get_daily_report():
-    try:
-        with get_connection() as connection:
 
-            # Günlük satış istatistikleri
-            summary = connection.execute("""
-                SELECT
-                    COUNT(*) AS total_sales,
-                    COALESCE(SUM(quantity), 0) AS total_quantity,
-                    COALESCE(SUM(total_price), 0) AS total_revenue
-                FROM sales
-                WHERE DATE(sale_date) = DATE('now', 'localtime')
-                 AND status = 'completed'
-            """).fetchone()
+def pg_sales_report(start, end, include_top=False):
+    from sqlalchemy import text
+    from web.postgres_db import get_connection as pg_connection
 
-            # Günün en çok satılan ürünü
-            top_product = connection.execute("""
+    params = {"start": start, "end": end}
+
+    with pg_connection() as conn:
+
+        summary = conn.execute(text("""
+            WITH selected_sales AS (
+                SELECT sale_id, total_amount
+                FROM public.sales
+                WHERE sale_date >= CAST(:start AS date)
+                  AND sale_date < CAST(:end AS date) + INTERVAL '1 day'
+                  AND status = 'completed'
+            )
+            SELECT
+                COUNT(*) AS total_sales,
+                COALESCE(SUM(total_amount), 0) AS total_revenue,
+                (
+                    SELECT COALESCE(SUM(si.quantity), 0)
+                    FROM public.sale_items si
+                    JOIN selected_sales ss
+                        ON ss.sale_id = si.sale_id
+                ) AS total_quantity
+            FROM selected_sales
+        """), params).mappings().one()
+
+        result = {
+            "success": True,
+            "total_sales": int(summary["total_sales"]),
+            "total_quantity": int(summary["total_quantity"]),
+            "total_revenue": float(summary["total_revenue"])
+        }
+
+        if include_top:
+
+            top = conn.execute(text("""
                 SELECT
                     p.name AS product_name,
-                    SUM(s.quantity) AS quantity
-                FROM sales s
-                JOIN products p ON s.product_id = p.id
-                WHERE DATE(s.sale_date) = DATE('now', 'localtime')
-                 AND s.status = 'completed'
-                GROUP BY s.product_id, p.name
-                ORDER BY quantity DESC, p.name ASC
+                    SUM(si.quantity) AS quantity
+                FROM public.sale_items si
+                JOIN public.sales s
+                    ON s.sale_id = si.sale_id
+                JOIN public.products p
+                    ON p.product_id = si.product_id
+                WHERE s.sale_date >= CAST(:start AS date)
+                  AND s.sale_date < CAST(:end AS date) + INTERVAL '1 day'
+                  AND s.status = 'completed'
+                GROUP BY p.product_id, p.name
+                ORDER BY quantity DESC, p.name ASC, p.product_id ASC
                 LIMIT 1
-            """).fetchone()
+            """), params).mappings().one_or_none()
 
-        return jsonify({
-            "success": True,
-            "date": __import__("datetime").date.today().isoformat(),
-            "total_sales": summary["total_sales"],
-            "total_quantity": summary["total_quantity"],
-            "total_revenue": round(summary["total_revenue"], 2),
-            "top_product": dict(top_product) if top_product else None
-        }), 200
+            result["top_product"] = dict(top) if top else None
+
+    return result
+
+
+@app.route("/api/reports/daily", methods=["GET"])
+def get_daily_report():
+    from datetime import date
+
+    try:
+        today = date.today()
+
+        result = pg_sales_report(
+            today, today, include_top=True
+        )
+
+        result["date"] = today.isoformat()
+
+        return jsonify(result), 200
 
     except Exception:
-        app.logger.exception("Günlük satış raporu oluşturulamadı")
+        app.logger.exception("PostgreSQL daily report error")
+
         return jsonify({
             "success": False,
-            "message": "Günlük satış raporu alınamadı."
+            "message": "Gunluk satis raporu alinamadi."
         }), 500
 
     
@@ -1128,44 +1226,33 @@ def get_range_report():
     try:
         start = date.fromisoformat(start_date)
         end = date.fromisoformat(end_date)
+
     except ValueError:
         return jsonify({
             "success": False,
-            "message": "Tarih formatı YYYY-MM-DD olmalıdır."
+            "message": "Tarih formati YYYY-MM-DD olmalidir."
         }), 400
 
     if start > end:
         return jsonify({
             "success": False,
-            "message": "Başlangıç tarihi bitiş tarihinden sonra olamaz."
+            "message": "Baslangic tarihi bitis tarihinden sonra olamaz."
         }), 400
 
     try:
-        with get_connection() as connection:
-            summary = connection.execute("""
-                SELECT
-                    COUNT(*) AS total_sales,
-                    COALESCE(SUM(quantity), 0) AS total_quantity,
-                    COALESCE(SUM(total_price), 0) AS total_revenue
-                FROM sales
-                WHERE DATE(sale_date) BETWEEN ? AND ?
-                  AND status = 'completed'
-            """, (start.isoformat(), end.isoformat())).fetchone()
+        result = pg_sales_report(start, end)
 
-        return jsonify({
-            "success": True,
-            "start_date": start.isoformat(),
-            "end_date": end.isoformat(),
-            "total_sales": summary["total_sales"],
-            "total_quantity": summary["total_quantity"],
-            "total_revenue": round(summary["total_revenue"], 2)
-        }), 200
+        result["start_date"] = start.isoformat()
+        result["end_date"] = end.isoformat()
+
+        return jsonify(result), 200
 
     except Exception:
-        app.logger.exception("Tarih aralıklı satış raporu hatası")
+        app.logger.exception("PostgreSQL range report error")
+
         return jsonify({
             "success": False,
-            "message": "Satış raporu oluşturulamadı."
+            "message": "Satis raporu olusturulamadi."
         }), 500
 
     
@@ -1175,97 +1262,475 @@ def get_range_report():
 
 @app.route("/api/settings", methods=["GET"])
 def get_settings():
+    from web.settings_service import read_settings
+
     try:
-        with get_connection() as connection:
-            row = connection.execute(
-                "SELECT * FROM settings WHERE id = 1"
-            ).fetchone()
-
-        if row is None:
-            return jsonify({
-                "success": False,
-                "message": "Ayar kaydı bulunamadı."
-            }), 404
-
-        return jsonify({
+        response = jsonify({
             "success": True,
-            "settings": {
-                "pharmacyName": row["pharmacy_name"],
-                "pharmacyPhone": row["pharmacy_phone"],
-                "pharmacyEmail": row["pharmacy_email"],
-                "criticalStockLimit": row["critical_stock_limit"],
-                "expiryWarningDays": row["expiry_warning_days"]
-            }
-        }), 200
+            "settings": read_settings()
+        })
+
+        response.headers["Cache-Control"] = "no-store"
+        return response, 200
 
     except Exception:
-        app.logger.exception("Ayarlar alınamadı")
+        app.logger.exception("Settings read failed")
+
         return jsonify({
             "success": False,
-            "message": "Ayarlar alınamadı."
+            "message": "Ayarlar al\u0131namad\u0131."
         }), 500
 
 
 @app.route("/api/settings", methods=["POST"])
 def save_settings():
+    from web.settings_service import (
+        update_settings,
+        SettingsError
+    )
+
     try:
-        data = request.get_json(silent=True) or {}
+        data = request.get_json(silent=True)
 
-        pharmacy_name = str(data.get("pharmacyName", "")).strip()
-        pharmacy_phone = str(data.get("pharmacyPhone", "")).strip()
-        pharmacy_email = str(data.get("pharmacyEmail", "")).strip()
-
-        critical_limit = data.get("criticalStockLimit", 3)
-        expiry_days = data.get("expiryWarningDays", 30)
-
-        if (
-            isinstance(critical_limit, bool)
-            or not isinstance(critical_limit, int)
-            or critical_limit < 0
-        ):
-            return jsonify({
-                "success": False,
-                "message": "Kritik stok sınırı geçersiz."
-            }), 400
-
-        if (
-            isinstance(expiry_days, bool)
-            or expiry_days not in (7, 15, 30, 60)
-        ):
-            return jsonify({
-                "success": False,
-                "message": "SKT uyarı süresi geçersiz."
-            }), 400
-
-        with get_connection() as connection:
-            connection.execute("""
-                UPDATE settings
-                SET pharmacy_name = ?,
-                    pharmacy_phone = ?,
-                    pharmacy_email = ?,
-                    critical_stock_limit = ?,
-                    expiry_warning_days = ?,
-                    updated_at = CURRENT_TIMESTAMP
-                WHERE id = 1
-            """, (
-                pharmacy_name,
-                pharmacy_phone,
-                pharmacy_email,
-                critical_limit,
-                expiry_days
-            ))
+        settings = update_settings(
+            data,
+            g.current_user["user_id"]
+        )
 
         return jsonify({
             "success": True,
-            "message": "Ayarlar başarıyla kaydedildi."
+            "message": "Ayarlar kaydedildi.",
+            "settings": settings
         }), 200
 
+    except SettingsError as error:
+
+        return jsonify({
+            "success": False,
+            "message": str(error)
+        }), 400
+
+    except PermissionError:
+
+        return jsonify({
+            "success": False,
+            "message": "Yonetici yetkisi gereklidir."
+        }), 403
+
     except Exception:
-        app.logger.exception("Ayarlar kaydedilemedi")
+        app.logger.exception("Settings update failed")
+
         return jsonify({
             "success": False,
             "message": "Ayarlar kaydedilemedi."
         }), 500
+
+
+
+@app.route("/api/categories", methods=["GET"])
+def get_categories():
+    from sqlalchemy import text
+    from web.postgres_db import get_connection as pg_connection
+
+    try:
+        with pg_connection() as conn:
+            categories = conn.execute(text("""
+                SELECT DISTINCT category
+                FROM public.products
+                WHERE category IS NOT NULL
+                AND TRIM(category) <> ''
+                ORDER BY category
+            """)).scalars().all()
+
+        return jsonify({
+            "success": True,
+            "categories": list(categories)
+        }), 200
+
+    except Exception:
+        app.logger.exception("Kategori listeleme hatasi")
+
+        return jsonify({
+            "success": False,
+            "message": "Kategoriler alinamadi."
+        }), 500
+
+
+@app.route("/api/suppliers", methods=["GET"])
+def get_suppliers():
+    from sqlalchemy import text
+    from web.postgres_db import get_connection as pg_connection
+
+    try:
+        with pg_connection() as conn:
+            rows = conn.execute(text("""
+                SELECT supplier_id, name
+                FROM public.suppliers
+                ORDER BY name
+            """)).mappings().all()
+
+        return jsonify({
+            "success": True,
+            "suppliers": [dict(row) for row in rows]
+        }), 200
+
+    except Exception:
+        app.logger.exception("Tedarikci listeleme hatasi")
+
+        return jsonify({
+            "success": False,
+            "message": "Tedarikciler alinamadi."
+        }), 500
+
+
+
+
+
+
+# PostgreSQL prescription API
+
+@app.route("/api/prescriptions", methods=["GET"])
+def get_prescriptions():
+    from web.prescription_service import list_prescriptions
+
+    try:
+        return jsonify({
+            "success": True,
+            "prescriptions": list_prescriptions(g.current_user)
+        }), 200
+
+    except Exception:
+        app.logger.exception("Prescription list error")
+
+        return jsonify({
+            "success": False,
+            "message": "Receteler alinamadi."
+        }), 500
+
+
+@app.route("/api/prescriptions/<int:prescription_id>", methods=["GET"])
+def get_prescription_details(prescription_id):
+    from web.prescription_service import (
+        get_prescription_items,
+        PrescriptionError
+    )
+
+    try:
+        return jsonify({
+            "success": True,
+            "items": get_prescription_items(prescription_id, g.current_user)
+        }), 200
+
+    except PrescriptionError as error:
+        return jsonify({
+            "success": False,
+            "message": str(error)
+        }), error.status
+
+    except Exception:
+        app.logger.exception("Prescription details error")
+
+        return jsonify({
+            "success": False,
+            "message": "Recete detaylari alinamadi."
+        }), 500
+
+
+@app.route("/api/prescriptions", methods=["POST"])
+def add_prescription():
+    from web.prescription_service import (
+        create_prescription,
+        PrescriptionError
+    )
+
+    try:
+        data = request.get_json(silent=True)
+
+        result = create_prescription(
+            data,
+            user_id=g.current_user["user_id"]
+        )
+
+        return jsonify(result), 201
+
+    except PrescriptionError as error:
+        return jsonify({
+            "success": False,
+            "message": str(error)
+        }), error.status
+
+    except Exception:
+        app.logger.exception("Prescription creation error")
+
+        return jsonify({
+            "success": False,
+            "message": "Recete olusturulamadi."
+        }), 500
+
+
+def process_prescription_status(
+    prescription_id, target_status
+):
+    from web.prescription_service import (
+        change_prescription_status,
+        PrescriptionError
+    )
+
+    try:
+        result = change_prescription_status(
+            prescription_id,
+            target_status,
+            user_id=g.current_user["user_id"]
+        )
+
+        return jsonify(result), 200
+
+    except PrescriptionError as error:
+        return jsonify({
+            "success": False,
+            "message": str(error)
+        }), error.status
+
+    except Exception:
+        app.logger.exception("Prescription status error")
+
+        return jsonify({
+            "success": False,
+            "message": "Recete durumu guncellenemedi."
+        }), 500
+
+
+@app.route(
+    "/api/prescriptions/<int:prescription_id>/complete",
+    methods=["POST"]
+)
+def complete_prescription(prescription_id):
+
+    return process_prescription_status(
+        prescription_id,
+        "completed"
+    )
+
+
+@app.route(
+    "/api/prescriptions/<int:prescription_id>/cancel",
+    methods=["POST"]
+)
+def cancel_prescription(prescription_id):
+
+    return process_prescription_status(
+        prescription_id,
+        "cancelled"
+    )
+
+
+
+
+
+from web.staff_service import (
+    StaffError,
+    list_staff,
+    create_staff,
+    update_staff,
+    set_staff_status
+)
+
+
+def staff_api_response(operation, *args, status=200):
+
+    try:
+        result = operation(*args)
+        return jsonify(result), status
+
+    except StaffError as error:
+        return jsonify({
+            "success": False,
+            "message": str(error)
+        }), error.status
+
+    except Exception:
+        app.logger.error("Staff operation failed")
+
+        return jsonify({
+            "success": False,
+            "message": "Personel islemi tamamlanamadi."
+        }), 500
+
+
+@app.route("/api/staff", methods=["GET"])
+def get_staff():
+
+    def operation(actor_id):
+        return {
+            "success": True,
+            "staff": list_staff(actor_id)
+        }
+
+    return staff_api_response(
+        operation,
+        g.current_user["user_id"]
+    )
+
+
+@app.route("/api/staff", methods=["POST"])
+def add_staff():
+
+    return staff_api_response(
+        create_staff,
+        request.get_json(silent=True),
+        g.current_user["user_id"],
+        status=201
+    )
+
+
+@app.route("/api/staff/<int:user_id>", methods=["PUT"])
+def edit_staff(user_id):
+
+    return staff_api_response(
+        update_staff,
+        user_id,
+        request.get_json(silent=True),
+        g.current_user["user_id"]
+    )
+
+
+@app.route("/api/staff/<int:user_id>/status", methods=["PATCH"])
+def change_staff_status(user_id):
+
+    data = request.get_json(silent=True)
+
+    if not isinstance(data, dict):
+        return jsonify({
+            "success": False,
+            "message": "Gecersiz istek."
+        }), 400
+
+    return staff_api_response(
+        set_staff_status,
+        user_id,
+        data.get("is_active"),
+        g.current_user["user_id"]
+    )
+
+
+
+
+from web.history_service import (
+    list_audit_history,
+    list_query_history
+)
+
+
+def history_api_response(operation):
+
+    page = request.args.get("page", 1, type=int)
+    limit = request.args.get("limit", 100, type=int)
+
+    if not 1 <= page <= 1000000 or not 1 <= limit <= 200:
+        return jsonify({
+            "success": False,
+            "message": "Invalid pagination."
+        }), 400
+
+    try:
+
+        response = operation(
+            g.current_user,
+            page,
+            limit
+        )
+
+        result = jsonify(response)
+        result.headers["Cache-Control"] = "no-store"
+
+        return result
+
+    except PermissionError:
+
+        return jsonify({
+            "success": False,
+            "message": "Access denied."
+        }), 403
+
+    except Exception:
+
+        app.logger.error("History retrieval failed")
+
+        return jsonify({
+            "success": False,
+            "message": "Gecmis kayitlari getirilemedi."
+        }), 500
+
+
+@app.route("/api/history/audit", methods=["GET"])
+def get_audit_history():
+
+    return history_api_response(list_audit_history)
+
+
+@app.route("/api/history/queries", methods=["GET"])
+def get_query_history():
+
+    return history_api_response(list_query_history)
+
+
+from web.report_routes import register_report_routes
+register_report_routes(app)
+
+# Temporary database migration protection
+@app.before_request
+def integration_write_guard():
+
+    if (
+        (request.endpoint, request.method) in {
+            ("auth.login", "POST"),
+            ("auth.logout", "POST")
+        }
+    ):
+        return None
+
+
+    if not request.path.startswith("/api/"):
+        return None
+
+    if request.method not in (
+        "POST", "PUT", "PATCH", "DELETE"
+    ):
+        return None
+
+    if (
+        (request.endpoint, request.method) in {
+            ("add_product", "POST"),
+            ("update_product", "PUT"),
+            ("delete_product", "DELETE"),
+            ("create_sale", "POST"),
+            ("refund_sale", "POST"),
+            ("add_customer", "POST"),
+            ("update_customer", "PUT"),
+            ("delete_customer", "DELETE"),
+            ("add_prescription", "POST"),
+            ("complete_prescription", "POST"),
+            ("cancel_prescription", "POST"),
+            ("add_staff", "POST"),
+            ("edit_staff", "PUT"),
+            ("change_staff_status", "PATCH"),
+        ("generate_management_report", "POST"),
+            ("save_settings", "POST"),
+        }
+    ):
+        from web.postgres_db import get_engine
+
+        if get_engine().url.database == "pharmacy_test":
+            return None
+
+    return jsonify({
+        "success": False,
+        "message": (
+            "Veritabani entegrasyonu devam ediyor. "
+            "Bu yazma islemi gecici olarak kapatildi."
+        )
+    }), 503
+
 
 if __name__ == "__main__":
     app.run(host="127.0.0.1", port=5001, debug=True)

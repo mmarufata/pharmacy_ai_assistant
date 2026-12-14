@@ -25,6 +25,7 @@ AI_VIEWS: dict[str, dict] = {
             ("price", "DECIMAL", "Güncel satış fiyatı (TL)"),
             ("expiry_date", "DATE", "Son kullanma tarihi (boş olabilir)"),
             ("supplier_id", "INT", "Tedarikçi kimliği -> suppliers.supplier_id"),
+            ("is_active", "BOOLEAN", "Aktif urun TRUE, pasif urun FALSE"),
         ],
     },
     "suppliers": {
