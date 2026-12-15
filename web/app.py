@@ -1,4 +1,4 @@
-
+from web import postgres_db
 from flask import Flask, render_template, request, jsonify
 
 
@@ -43,29 +43,60 @@ def login_page():
     return response
 
 
-
 @app.route("/api/query", methods=["POST"])
 def query():
-    data = request.get_json(silent=True) or {}
-    question = data.get("question", "").strip()
 
-    if not question:
+    from ai.app.assistant import answer_question
+
+    data = request.get_json(silent=True)
+
+    if not isinstance(data, dict):
+        return jsonify({
+            "success": False,
+            "message": "Geçersiz istek."
+        }), 400
+
+    question = data.get("question")
+
+    if not isinstance(question, str) or not question.strip():
         return jsonify({
             "success": False,
             "message": "Lütfen bir soru yaz."
         }), 400
 
-    # Şimdilik yalnızca bağlantıyı test ediyoruz.
-    # Sonraki aşamada AI, SQL ve MCP akışı eklenecek.
-    return jsonify({
-        "success": True,
-        "question": question,
-        "stage": "received",
-        "message": (
-            "Sorun Flask backend'e ulaştı. "
-            "AI, MCP ve veritabanı bağlantısı henüz eklenmedi."
+    question = question.strip()
+
+    if len(question) > 2000:
+        return jsonify({
+            "success": False,
+            "message": "Soru en fazla 2000 karakter olabilir."
+        }), 400
+
+    try:
+
+        result = answer_question(
+            question=question,
+            user_id=g.current_user["user_id"]
         )
-    })
+
+        result["success"] = result["status"] == "ok"
+
+        response = jsonify(result)
+        response.headers["Cache-Control"] = "no-store"
+
+        return response, 200
+
+    except Exception:
+
+        app.logger.exception("AI query failed")
+
+        return jsonify({
+            "success": False,
+            "status": "error",
+            "message": "AI sorgusu sırasında bir hata oluştu."
+        }), 500
+
+
 
 # ==========================================
 # MÜŞTERİ YÖNETİMİ - LİSTELEME
@@ -1678,8 +1709,17 @@ from web.report_routes import register_report_routes
 register_report_routes(app)
 
 # Temporary database migration protection
+
+
 @app.before_request
 def integration_write_guard():
+
+    # AI sorguları MCP üzerinden salt okunur çalışır.
+    if (
+        request.endpoint == "query"
+        and request.method == "POST"
+    ):
+        return None
 
     if (
         (request.endpoint, request.method) in {
@@ -1688,7 +1728,6 @@ def integration_write_guard():
         }
     ):
         return None
-
 
     if not request.path.startswith("/api/"):
         return None
@@ -1714,7 +1753,7 @@ def integration_write_guard():
             ("add_staff", "POST"),
             ("edit_staff", "PUT"),
             ("change_staff_status", "PATCH"),
-        ("generate_management_report", "POST"),
+            ("generate_management_report", "POST"),
             ("save_settings", "POST"),
         }
     ):
@@ -1734,4 +1773,6 @@ def integration_write_guard():
 
 if __name__ == "__main__":
     app.run(host="127.0.0.1", port=5001, debug=True)
+
+    
 

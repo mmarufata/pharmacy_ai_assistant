@@ -67,7 +67,7 @@ def _summarize(question, sql, result):
     return llm.generate(prompts.SUMMARY_SYSTEM, [{"role": "user", "text": text}]).strip()
 
 
-def answer_question(question, history=None):
+def answer_question(question, history=None, user_id=None):
     """Bir kullanıcı sorusunu yanıtlar. Web/Flask tarafı yalnızca bu fonksiyonu çağıracak.
 
     Dönüş (her zaman bir sözlük):
@@ -101,7 +101,10 @@ def answer_question(question, history=None):
 
     sql = sql_tools.clean_sql(plan["sql"])
     out["sql"] = sql
-    result = sql_tools.execute_readonly_sql(sql)
+    result = sql_tools.execute_readonly_sql(
+        sql,
+        user_id = user_id
+    )
 
     if result["status"] == "rejected":
         out.update(status="rejected", code=result.get("code"), message=result["message"])
