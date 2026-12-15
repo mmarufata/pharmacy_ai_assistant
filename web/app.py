@@ -43,6 +43,146 @@ def login_page():
     return response
 
 
+
+@app.post("/api/reports/ai/generate")
+def generate_ai_report():
+
+    from ai.app.reporting import generate_report
+
+    data = request.get_json(silent=True)
+
+    if not isinstance(data, dict):
+        return jsonify({
+            "success": False,
+            "message": "Ge\u00e7ersiz istek."
+        }), 400
+
+    request_text = data.get("request_text")
+
+    if not isinstance(request_text, str):
+        request_text = ""
+
+    request_text = request_text.strip()
+
+    if not request_text or len(request_text) > 2000:
+        return jsonify({
+            "success": False,
+            "message": "1-2000 karakter arasinda rapor istegi yazin."
+        }), 400
+
+    try:
+        result = generate_report(
+            request_text=request_text,
+            user_id=g.current_user["user_id"]
+        )
+
+        if result.get("status") in ("ok", "partial"):
+            from web.ai_report_service import save_ai_report
+
+            try:
+                result["report_id"] = save_ai_report(
+                    g.current_user["user_id"], result
+                )
+            except Exception:
+                app.logger.exception("AI report archive failed")
+                result["archive_warning"] = (
+                    "Rapor olusturuldu ancak kaydedilemedi."
+                )
+
+        return jsonify(result)
+
+    except Exception:
+        app.logger.exception("AI report generation failed")
+
+        return jsonify({
+            "status": "error",
+            "message": "AI raporu olusturulamadi."
+        }), 500
+
+
+
+@app.get("/api/reports/ai/history")
+def get_ai_report_history():
+    from web.ai_report_service import list_ai_reports
+
+    return jsonify({
+        "success": True,
+        "reports": list_ai_reports(g.current_user["user_id"])
+    })
+
+
+@app.get("/api/reports/ai/<int:report_id>")
+def get_ai_report_detail(report_id):
+    from web.ai_report_service import get_ai_report
+
+    try:
+        return jsonify({
+            "success": True,
+            "report": get_ai_report(
+                g.current_user["user_id"], report_id
+            )
+        })
+    except LookupError:
+        return jsonify({
+            "success": False,
+            "message": "Rapor bulunamadi."
+        }), 404
+
+
+@app.get("/api/reports/ai/<int:report_id>/download/<file_format>")
+def download_ai_report(report_id, file_format):
+
+    from io import BytesIO
+    from flask import send_file
+    from web.ai_report_service import (
+        get_ai_report,
+        export_ai_pdf,
+        export_ai_excel
+    )
+
+    if file_format not in ("pdf", "xlsx"):
+        return jsonify({
+            "success": False,
+            "message": "Gecersiz dosya formati."
+        }), 400
+
+    try:
+        report = get_ai_report(
+            g.current_user["user_id"], report_id
+        )
+
+        if file_format == "pdf":
+            content = export_ai_pdf(report)
+            mime = "application/pdf"
+        else:
+            content = export_ai_excel(report)
+            mime = (
+                "application/vnd.openxmlformats-"
+                "officedocument.spreadsheetml.sheet"
+            )
+
+        return send_file(
+            BytesIO(content),
+            mimetype=mime,
+            as_attachment=True,
+            download_name=f"EczaneAI_Rapor_{report_id}.{file_format}",
+            max_age=0
+        )
+
+    except LookupError:
+        return jsonify({
+            "success": False,
+            "message": "Rapor bulunamadi."
+        }), 404
+
+    except Exception:
+        app.logger.exception("AI report export failed")
+        return jsonify({
+            "success": False,
+            "message": "Rapor indirilemedi."
+        }), 500
+
+
 @app.route("/api/query", methods=["POST"])
 def query():
 
@@ -74,10 +214,25 @@ def query():
 
     try:
 
+        model = data.get("model", "gemini")
+
+        if not isinstance(model, str) or model not in (
+            "gemini", "pharmacy_ai"
+        ):
+            return jsonify({
+                "success": False,
+                "status": "error",
+                "code": "INVALID_MODEL",
+                "message": "Geçersiz yapay zekâ modeli seçildi."
+            }), 400
+
         result = answer_question(
             question=question,
+            model=model,
             user_id=g.current_user["user_id"]
         )
+
+        result["model"] = model
 
         result["success"] = result["status"] == "ok"
 
@@ -1754,6 +1909,7 @@ def integration_write_guard():
             ("edit_staff", "PUT"),
             ("change_staff_status", "PATCH"),
             ("generate_management_report", "POST"),
+            ("generate_ai_report", "POST"),
             ("save_settings", "POST"),
         }
     ):

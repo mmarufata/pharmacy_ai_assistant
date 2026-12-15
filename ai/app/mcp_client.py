@@ -2,6 +2,7 @@
 """MCP istemcisi: AI uygulaması ile MCP Server arasındaki iletişim."""
 
 import asyncio
+import sys
 import json
 from pathlib import Path
 
@@ -11,7 +12,13 @@ from mcp.client.stdio import stdio_client
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 DB_DIR = PROJECT_ROOT / "db"
-DB_PYTHON = DB_DIR / ".venv" / "bin" / "python"
+# Cross-platform MCP Python interpreter selection.
+if sys.platform == "win32":
+    db_python = DB_DIR / ".venv" / "Scripts" / "python.exe"
+else:
+    db_python = DB_DIR / ".venv" / "bin" / "python"
+
+DB_PYTHON = db_python if db_python.is_file() else Path(sys.executable)
 
 
 class MCPClientError(RuntimeError):

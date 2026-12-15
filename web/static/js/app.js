@@ -2368,6 +2368,13 @@ document.addEventListener("DOMContentLoaded", function () {
                     <h3>Eczane Asistanı</h3>
                     <p>Size yardımcı olmaya hazırım.</p>
                 </div>
+                <div class="ai-model-picker">
+                    <label for="aiModelSelect">Model</label>
+                    <select id="aiModelSelect">
+                        <option value="gemini">Gemini</option>
+                        <option value="pharmacy_ai">PharmacyAI (Yakında)</option>
+                    </select>
+                </div>
             </div>
 
             <div id="aiChatMessages" class="ai-chat-messages">
@@ -3730,6 +3737,8 @@ document.addEventListener("DOMContentLoaded", function () {
 
                 const chatForm = document.getElementById("aiChatForm");
                 const chatInput = document.getElementById("aiChatInput");
+                const modelSelect = document.getElementById("aiModelSelect");
+                let activeAiModel = "gemini";
                 const chatMessages = document.getElementById("aiChatMessages");
                 const suggestionButtons = document.querySelectorAll(".ai-suggestion");
 
@@ -3745,7 +3754,11 @@ document.addEventListener("DOMContentLoaded", function () {
 
                         const label = document.createElement("div");
                         label.className = "ai-message-label";
-                        label.textContent = type === "user" ? "Siz" : "AI Asistanı";
+                        label.textContent = type === "user"
+                            ? "Siz"
+                            : activeAiModel === "pharmacy_ai"
+                                ? "PharmacyAI"
+                                : "Gemini";
 
                         const content = document.createElement("div");
                         content.textContent = message;
@@ -3858,6 +3871,12 @@ document.addEventListener("DOMContentLoaded", function () {
 
                         const sendButton = chatForm.querySelector('button[type="submit"]');
 
+                        activeAiModel = modelSelect.value;
+
+                        if (modelSelect) {
+                            modelSelect.disabled = true;
+                        }
+
                         addChatMessage(question, "user");
                         chatInput.value = "";
 
@@ -3875,7 +3894,10 @@ document.addEventListener("DOMContentLoaded", function () {
                                 headers: {
                                     "Content-Type": "application/json"
                                 },
-                                body: JSON.stringify({ question: question })
+                                body: JSON.stringify({
+                                    question: question,
+                                    model: activeAiModel
+                                })
                             });
 
                             const data = await response.json();
@@ -3947,6 +3969,10 @@ document.addEventListener("DOMContentLoaded", function () {
 
                         } finally {
                             chatForm.dataset.waiting = "false";
+
+                            if (modelSelect) {
+                                modelSelect.disabled = false;
+                            }
 
                             if (sendButton) {
                                 sendButton.disabled = false;

@@ -75,7 +75,62 @@
                 <p>Eczane y\u00f6netimi ve performans raporlar\u0131</p>
             </header>
 
-            <div class="rp-periods">
+
+            <div class="rp-panel">
+                <div class="rp-actions">
+                    <button id="rpStandardTab" class="rp-primary">
+                        Standart Raporlar
+                    </button>
+                    <button id="rpAiTab">
+                        AI Raporlama
+                    </button>
+                </div>
+            </div>
+
+            <div id="rpAiPanel" style="display:none">
+                <div class="rp-panel">
+                    <div class="rp-toolbar">
+                        <h3>AI Raporlama</h3>
+                        <strong>Gemini</strong>
+                    </div>
+
+                    <p>Dogal dilde rapor isteginizi yazin.</p>
+
+                    <form id="aiReportForm">
+                        <textarea id="aiReportRequest"
+                            rows="4"
+                            maxlength="2000"
+                            required
+                            style="width:100%;padding:14px;
+                            border:1px solid #dce5d7;
+                            border-radius:10px;
+                            font:inherit;resize:vertical"
+                            placeholder="Son 30 g\u00fcnl\u00fck sat\u0131\u015flar\u0131 analiz et..."></textarea>
+
+                        <button class="rp-primary" type="submit"
+                            style="margin-top:12px">
+                            AI Rapor Olu\u015ftur
+                        </button>
+                    </form>
+
+                    <div id="aiReportMessage"
+                        role="status" aria-live="polite"
+                        style="margin-top:12px"></div>
+                </div>
+
+                <div id="aiReportResult"></div>
+                <div class="rp-panel">
+                    <div class="rp-toolbar">
+                        <h3>AI Rapor Ge\u00e7mi\u015fi</h3>
+                        <button id="aiReportRefresh">Yenile</button>
+                    </div>
+                    <div id="aiReportHistory"></div>
+                </div>
+
+            </div>
+
+            <div id="rpStandardPanel">
+<div class="rp-periods">
                 <button data-period="daily">
                     <strong>G\u00fcnl\u00fck Rapor</strong>
                     <span>Bug\u00fcn\u00fcn verileri</span>
@@ -155,6 +210,7 @@
                         <tbody id="rpHistory"></tbody>
                     </table>
                 </div>
+            </div>
             </div>
         </section>`;
 
@@ -387,7 +443,417 @@
             });
         };
 
-        $("rpSearch").oninput = renderHistory;
+
+        $("rpStandardTab").onclick = () => {
+            $("rpStandardPanel").style.display = "";
+            $("rpAiPanel").style.display = "none";
+            $("rpStandardTab").classList.add("rp-primary");
+            $("rpAiTab").classList.remove("rp-primary");
+        };
+
+        $("rpAiTab").onclick = () => {
+            $("rpStandardPanel").style.display = "none";
+            $("rpAiPanel").style.display = "";
+            $("rpAiTab").classList.add("rp-primary");
+            $("rpStandardTab").classList.remove("rp-primary");
+            refreshAIHistory();
+        };
+
+        function aiReportText(value) {
+            if (value == null) return "-";
+            if (Array.isArray(value)) {
+                return value.map(aiReportText).join("\n");
+            }
+            if (typeof value === "object") {
+                return Object.entries(value)
+                    .map(([k,v]) => k + ": " + aiReportText(v))
+                    .join("\n");
+            }
+            return String(value);
+        }
+
+        function drawAIChart(canvas, kind, labels, values) {
+            const ctx = canvas.getContext("2d");
+
+            canvas.width = 720;
+            canvas.height = 300;
+
+            const colors = [
+                "#245940", "#54866c", "#82aa91",
+                "#bdcfbe", "#b99452", "#60859b"
+            ];
+
+            if (kind === "pie") {
+                if (values.some(v => v < 0)) return;
+
+                const total = values.reduce((a,b) => a+b, 0);
+                if (!total) return;
+
+                let angle = -Math.PI / 2;
+
+                values.forEach((value,i) => {
+                    const end = angle + value / total * 2 * Math.PI;
+
+                    ctx.beginPath();
+                    ctx.moveTo(150,150);
+                    ctx.arc(150,150,110,angle,end);
+                    ctx.closePath();
+                    ctx.fillStyle = colors[i % colors.length];
+                    ctx.fill();
+
+                    ctx.fillRect(310,20+i*21,12,12);
+                    ctx.fillStyle = "#374151";
+                    ctx.font = "12px sans-serif";
+                    ctx.fillText(
+                        labels[i].slice(0,30) + ": " +
+                        (100*value/total).toFixed(1) + "%",
+                        330,31+i*21
+                    );
+                    angle = end;
+                });
+                return;
+            }
+
+            const min = Math.min(0,...values);
+            const max = Math.max(0,...values);
+            const range = max-min || 1;
+
+            const left = 55;
+            const top = 30;
+            const height = 205;
+            const step = 630 / values.length;
+
+            const y = value =>
+                top + (max-value)/range*height;
+
+            ctx.strokeStyle = "#aebdb3";
+            ctx.beginPath();
+            ctx.moveTo(left,y(0));
+            ctx.lineTo(690,y(0));
+            ctx.stroke();
+
+            if (kind === "line") {
+                ctx.beginPath();
+                ctx.strokeStyle = "#245940";
+                ctx.lineWidth = 2;
+
+                values.forEach((value,i) => {
+                    const x = left+step*(i+0.5);
+                    if (i === 0) ctx.moveTo(x,y(value));
+                    else ctx.lineTo(x,y(value));
+                });
+
+                ctx.stroke();
+            }
+
+            values.forEach((value,i) => {
+                const x = left+step*(i+0.5);
+                ctx.fillStyle = "#397657";
+
+                if (kind === "bar") {
+                    ctx.fillRect(
+                        x-step*0.3,
+                        Math.min(y(value),y(0)),
+                        step*0.6,
+                        Math.max(1,Math.abs(y(value)-y(0)))
+                    );
+                } else {
+                    ctx.beginPath();
+                    ctx.arc(x,y(value),4,0,Math.PI*2);
+                    ctx.fill();
+                }
+
+                ctx.font = "11px sans-serif";
+                ctx.fillStyle = "#374151";
+                ctx.textAlign = "center";
+                ctx.fillText(String(Math.round(value*100)/100),
+                    x,Math.max(12,y(value)-8));
+
+                ctx.fillText(
+                    labels[i].slice(0,10),
+                    x,260
+                );
+            });
+        }
+
+        function renderAIReport(report) {
+            const target = $("aiReportResult");
+            target.replaceChildren();
+
+            const heading = document.createElement("div");
+            heading.className = "rp-panel";
+
+            heading.innerHTML = `
+                <h2>${esc(report.title || "AI Raporu")}</h2>
+                <p>Gemini | ${esc(report.generated_at || "")}</p>
+                <p>${esc(report.successful_sections || 0)} /
+                    ${esc(report.total_sections || 0)}
+                    b\u00f6l\u00fcm tamamland\u0131.</p>
+            `;
+            target.appendChild(heading);
+            const reportId = Number(report.report_id);
+
+            if (Number.isSafeInteger(reportId) && reportId > 0) {
+                heading.insertAdjacentHTML("beforeend", `
+                    <div class="rp-actions" style="margin-top:12px">
+                        <a class="rp-pdf"
+                            href="/api/reports/ai/${reportId}/download/pdf">
+                            PDF \u0130ndir
+                        </a>
+                        <a class="rp-excel"
+                            href="/api/reports/ai/${reportId}/download/xlsx">
+                            Excel \u0130ndir
+                        </a>
+                    </div>
+                `);
+            }
+
+
+            const sections = Array.isArray(report.sections)
+                ? report.sections : [];
+
+            sections.forEach(section => {
+                const data = section.result || section.data || section;
+
+                const columns = data.columns || section.columns || [];
+                const rows = data.rows || section.rows || [];
+
+                const box = document.createElement("div");
+                box.className = "rp-panel";
+
+                box.innerHTML = `
+                    <h3>${esc(section.title || section.name || "Rapor")}</h3>
+                    <p>${esc(section.description || section.message || "")}</p>
+                `;
+
+                if (Array.isArray(columns) &&
+                    Array.isArray(rows) && columns.length) {
+
+                    box.innerHTML += `
+                        <div class="rp-table-wrap">
+                            <table class="rp-table">
+                                <thead><tr>
+                                    ${columns.map(c =>
+                                        `<th>${esc(c)}</th>`).join("")}
+                                </tr></thead>
+                                <tbody>
+                                    ${rows.map(r => `<tr>${
+                                        columns.map((c,i) => {
+                                            const value = Array.isArray(r)
+                                                ? r[i] : r[c];
+                                            return `<td>${esc(value ?? "-")}</td>`;
+                                        }).join("")
+                                    }</tr>`).join("")}
+                                </tbody>
+                            </table>
+                        </div>
+                    `;
+
+                    const kind = section.chart_type ||
+                        section.chart?.type ||
+                        section.chart || "none";
+
+                    if (["bar","line","pie"].includes(kind) &&
+                        columns.length >= 2 && rows.length) {
+
+                        const prepared = rows.map(r =>
+                            Array.isArray(r)
+                                ? r : columns.map(c => r[c])
+                        );
+
+                        const numericIndex = columns.findIndex(
+                            (_,i) => i > 0 &&
+                            prepared.every(r =>
+                                r[i] !== null &&
+                                r[i] !== "" &&
+                                Number.isFinite(Number(r[i]))
+                            )
+                        );
+
+                        if (numericIndex > 0 &&
+                            (kind !== "pie" || prepared.length <= 12)) {
+
+                            const subset = prepared.slice(0,12);
+                            const values = subset.map(
+                                r => Number(r[numericIndex])
+                            );
+
+                            const valid = kind !== "pie" ||
+                                (values.every(v => v >= 0) &&
+                                 values.some(v => v > 0));
+
+                            if (valid) {
+                                const label = document.createElement("p");
+                                label.textContent =
+                                    columns[numericIndex] +
+                                    " | " + subset.length +
+                                    "/" + prepared.length + " kayit";
+                                box.appendChild(label);
+
+                                const canvas = document.createElement("canvas");
+                                canvas.style.cssText =
+                                    "width:100%;max-width:720px";
+                                box.appendChild(canvas);
+
+                                drawAIChart(
+                                    canvas,
+                                    kind,
+                                    subset.map(r => String(r[0] ?? "-")),
+                                    values
+                                );
+                            }
+                        }
+                    }
+                }
+
+                target.appendChild(box);
+            });
+
+            if (report.analysis) {
+                const labels = {
+                    executive_summary: "Y\u00f6netici \u00d6zeti",
+                    summary: "\u00d6zet",
+                    findings: "Bulgular",
+                    key_findings: "Temel Bulgular",
+                    recommendations: "\u00d6neriler",
+                    limitations: "S\u0131n\u0131rl\u0131l\u0131klar",
+                    conclusion: "Sonu\u00e7"
+                };
+
+                const analysis = document.createElement("div");
+                analysis.className = "rp-panel";
+                const values =
+                    typeof report.analysis === "object"
+                        ? Object.entries(report.analysis)
+                        : [["summary",report.analysis]];
+
+                analysis.innerHTML = values.map(([key,value]) => `
+                    <h3>${esc(labels[key] || key)}</h3>
+                    <p style="white-space:pre-wrap">${
+                        esc(aiReportText(value))
+                    }</p>
+                `).join("");
+
+                target.appendChild(analysis);
+            }
+        }
+
+        $("aiReportForm").onsubmit = async event => {
+            event.preventDefault();
+
+            if (busy) return;
+
+            const requestText = $("aiReportRequest").value.trim();
+            if (!requestText) return;
+
+            lock(true);
+            $("aiReportResult").replaceChildren();
+
+            $("aiReportMessage").textContent =
+                "Gemini raporu haz\u0131rl\u0131yor...";
+
+            try {
+                const response = await fetch(
+                    "/api/reports/ai/generate", {
+                        method: "POST",
+                        headers: {
+                            "Content-Type": "application/json"
+                        },
+                        body: JSON.stringify({
+                            request_text: requestText
+                        })
+                    }
+                );
+
+                const report = await response.json();
+
+                if (!response.ok ||
+                    !["ok","partial"].includes(report.status)) {
+                    throw new Error(
+                        report.message || "Rapor olusturulamadi."
+                    );
+                }
+
+                renderAIReport(report);
+                refreshAIHistory();
+
+                $("aiReportMessage").textContent =
+                    report.status === "partial"
+                        ? report.message || "Kismi rapor olusturuldu."
+                        : "AI raporu ba\u015far\u0131yla olu\u015fturuldu.";
+
+                if (report.archive_warning) {
+                    $("aiReportMessage").textContent +=
+                        " " + report.archive_warning;
+                }
+
+            } catch (error) {
+                $("aiReportMessage").textContent = error.message;
+
+            } finally {
+                lock(false);
+            }
+        };
+
+
+
+        async function loadAIHistory() {
+            const result = await api("/api/reports/ai/history");
+
+            $("aiReportHistory").innerHTML =
+                (result.reports || []).map(record => `
+                    <div class="rp-panel">
+                        <strong>${esc(record.title)}</strong>
+                        <p>${esc(record.created_at)}</p>
+                        <div class="rp-actions">
+                            <button data-ai-report="${Number(record.report_id)}">
+                                G\u00f6r\u00fcnt\u00fcle
+                            </button>
+                            <a class="rp-pdf"
+                                href="/api/reports/ai/${Number(record.report_id)}/download/pdf">
+                                PDF
+                            </a>
+                            <a class="rp-excel"
+                                href="/api/reports/ai/${Number(record.report_id)}/download/xlsx">
+                                Excel
+                            </a>
+                        </div>
+                    </div>
+                `).join("") ||
+                "<p>Hen\u00fcz AI raporu yok.</p>";
+        }
+
+        function refreshAIHistory() {
+            loadAIHistory().catch(error => {
+                $("aiReportHistory").textContent = error.message;
+            });
+        }
+
+        $("aiReportRefresh").onclick = refreshAIHistory;
+
+        $("aiReportHistory").onclick = async event => {
+            const button = event.target.closest("[data-ai-report]");
+            if (!button || busy) return;
+
+            lock(true);
+
+            try {
+                const result = await api(
+                    "/api/reports/ai/" + button.dataset.aiReport
+                );
+
+                renderAIReport(result.report);
+                $("aiReportResult").scrollIntoView({
+                    behavior: "smooth"
+                });
+            } catch (error) {
+                $("aiReportMessage").textContent = error.message;
+            } finally {
+                lock(false);
+            }
+        };
+
+$("rpSearch").oninput = renderHistory;
         $("rpSource").onchange = renderHistory;
 
         $("rpRefresh").onclick = async () => {

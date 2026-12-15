@@ -4809,3 +4809,34 @@ tbody tr:hover {
     }
 }
 
+
+/* AI MODEL SELECTOR */
+.ai-model-picker {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.ai-model-picker label {
+    font-size: 12px;
+    color: #64748b;
+}
+
+.ai-model-picker select {
+    padding: 10px 14px;
+    border: 1px solid #dce5d7;
+    border-radius: 10px;
+    background: #f5f8f3;
+    color: #245940;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    max-width: 100%;
+}
+
+@media (max-width: 600px) {
+    .ai-chat-header {
+        flex-wrap: wrap;
+    }
+}

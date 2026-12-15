@@ -55,6 +55,10 @@ PERMISSIONS = {
     "save_settings": ADMIN_ONLY,
     "download_management_report": ADMIN_ONLY,
     "generate_management_report": ADMIN_ONLY,
+    "generate_ai_report": ADMIN_ONLY,
+    "get_ai_report_history": ADMIN_ONLY,
+    "get_ai_report_detail": ADMIN_ONLY,
+    "download_ai_report": ADMIN_ONLY,
     "get_management_report": ADMIN_ONLY,
     "get_report_history": ADMIN_ONLY,
 }
