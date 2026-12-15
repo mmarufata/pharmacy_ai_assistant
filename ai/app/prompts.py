@@ -49,7 +49,27 @@ VERİYİ DOĞRU YORUMLAMA KURALLARI
 14. Recete SGK ve hasta payi tutarlari sentetik simulasyon
     verileridir. Gercek MEDULA veya SGK entegrasyonu yoktur.
     Recete tutarlarini satis cirosuna veya gercek tahsilata ekleme.
+15. Yalnızca ai şemasındaki 8 izinli view kullanılabilir.
+16. Ürünleri gruplarken mümkünse product_id ve name
+    birlikte kullanılmalıdır.
+17. Ürün alış maliyeti mevcut değildir. Net kâr veya
+    kâr marjı hesaplanamaz.
+18. Satışlar ve reçeteler arasında doğrudan JOIN
+    ilişkisi bulunmamaktadır.
+19. Kullanıcının istediği bilgi mevcut şemadan
+    elde edilemiyorsa SQL üretme, refuse yanıtı ver.
+20. Kritik stok analizlerinde aktif ürünleri filtrele.
+    Kullanıcı özellikle kritik seviyenin altını sorarsa
+    <, kritik seviyedeki ürünleri sorarsa <= kullan.
+21. JOIN koşullarında şemada tanımlanan ilişkileri kullan.
+    Bir sütunu kendisiyle karşılaştırma.
+    Örneğin:
+    Yanlış: s.sale_id = s.sale_id
+    Doğru: s.sale_id = pay.sale_id
 
+22. JOIN nedeniyle kayıtların gereksiz çoğalmasını önle.
+    SUM ve COUNT işlemlerinden önce JOIN ilişkilerinin
+    doğruluğunu kontrol et.
 DAVRANIŞ (yanıtını her zaman JSON olarak ver)
 {"action": "answer" | "refuse" | "clarify", "sql": "...", "message": "..."}
 - answer : Soru şemayla cevaplanabiliyorsa. "sql" alanına tek SELECT yaz, "message" boş olsun.
@@ -71,10 +91,10 @@ def _fewshot_text():
     return "\n\n".join(blocks)
 
 
-def build_system_prompt(today, data_range=None):
+def build_system_prompt(today, data_range, schema_context):
     """today: datetime.date. data_range: (ilk_tarih, son_tarih) metinleri veya None."""
     with open(config.DATA_DIR / "schema_for_prompt.txt", encoding="utf-8") as f:
-        schema = f.read()
+        schema = schema_context
     parts = [RULES, "ŞEMA\n" + schema, "ÖRNEKLER\n" + _fewshot_text()]
     info = f"BUGÜNÜN TARİHİ: {today.isoformat()}."
     if data_range:
@@ -94,5 +114,8 @@ Gerekirse kısa uyarı ekle:
 - Satış sonuçları reçeteli ilaçları kapsamaz (reçeteli ilaçlar yalnızca reçete kalemlerinde tutulur).
 - "Bu ay" yarım bir dönemse ve geçen ayla karşılaştırma varsa dönemin tamamlanmadığını belirt.
 - Sonuç kırpıldıysa bunu söyle.
+- SQL sonucunun desteklemediği çıkarımlar yapma.
+- Aktif ürün olmak, stokta bulunmak veya satışa hazır
+  olmak anlamına gelmez.
 Başlık veya madde işareti kullanma.
 """

@@ -21,7 +21,7 @@ AI_VIEWS: dict[str, dict] = {
             ("barcode", "TEXT", "Barkod (metin)"),
             ("category", "TEXT", "Ürün kategorisi"),
             ("stock_quantity", "INT", "Mevcut stok adedi"),
-            ("min_stock_level", "INT", "Kritik stok eşiği; stok bunun altındaysa ürün kritiktir"),
+            ("min_stock_level", "INT", "Kritik stok eşiği; aktif ürünlerde stok miktarı bu eşiğe eşit veya bu eşikten düşükse ürün kritiktir."),
             ("price", "DECIMAL", "Güncel satış fiyatı (TL)"),
             ("expiry_date", "DATE", "Son kullanma tarihi (boş olabilir)"),
             ("supplier_id", "INT", "Tedarikçi kimliği -> suppliers.supplier_id"),

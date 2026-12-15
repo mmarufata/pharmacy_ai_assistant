@@ -11,6 +11,7 @@ import datetime
 import decimal
 import re
 import time
+from . import mcp_client
 
 from . import config
 
@@ -90,55 +91,92 @@ def _connect():
     return psycopg2.connect(config.DATABASE_URL)
 
 
-def execute_readonly_sql(sql, user_id=None):
-    """STUB. MCP `execute_readonly_sql` ile aynı dönüş biçimi."""
-    t0 = time.time()
+
+def execute_readonly_sql(
+    sql: str,
+    user_id: int | None = None
+) -> dict:
+    """SQL sorgusunu MCP Server üzerinden çalıştırır."""
+
     sql = clean_sql(sql)
 
-    rejected = precheck(sql)
-    if rejected:
-        return rejected
-
-    run_sql = sql if re.search(r"\blimit\s+\d+\s*$", sql, re.I) else f"{sql}\nLIMIT {MAX_ROWS + 1}"
-
-    conn = None
     try:
-        conn = _connect()
-        conn.set_session(readonly=True, autocommit=False)
-        cur = conn.cursor()
-        cur.execute(f"SET LOCAL statement_timeout = {TIMEOUT_MS}")
-        cur.execute(run_sql)
-        columns = [d[0] for d in cur.description]
-        rows = cur.fetchall()
-        conn.rollback()
-    except Exception as e:  # noqa: BLE001
-        name = type(e).__name__
-        if name == "QueryCanceled":
-            msg = "Sorgu izin verilen süreyi aştı. Lütfen daha dar bir tarih aralığı veya filtre deneyin."
-        else:
-            msg = "Sorgu çalıştırılırken bir hata oluştu."
-        # `debug` yalnızca stub'da vardır (geliştirme için). MCP'den gelmez.
-        return {"status": "error", "message": msg, "debug": f"{name}: {str(e).strip()[:300]}"}
-    finally:
-        if conn is not None:
-            conn.close()
+        return mcp_client.execute_readonly_sql(
+            sql=sql,
+            user_id=user_id
+        )
 
-    truncated = len(rows) > MAX_ROWS
-    rows = rows[:MAX_ROWS]
-    return {
-        "status": "ok",
-        "columns": columns,
-        "rows": [[_json_value(v) for v in r] for r in rows],
-        "row_count": len(rows),
-        "truncated": truncated,
-        "executed_sql": run_sql,
-        "duration_ms": int((time.time() - t0) * 1000),
-    }
+    except mcp_client.MCPClientError:
+        return {
+            "status": "error",
+            "message": "MCP Server ile iletişim kurulamadı."
+        }
+
 
 
 def get_data_range():
-    """Satış verisinin tarih aralığını döndürür (prompt'a 'veri şu tarihte bitiyor' demek için)."""
-    r = execute_readonly_sql("SELECT MIN(sale_date)::date, MAX(sale_date)::date FROM sales")
-    if r["status"] == "ok" and r["rows"] and r["rows"][0][0]:
-        return r["rows"][0][0], r["rows"][0][1]
-    return None
+    """Satış tarih aralığını MCP Server üzerinden alır."""
+
+    try:
+        result = mcp_client.get_database_statistics()
+
+        if result.get("status") != "ok":
+            return None
+
+        date_range = result.get("sales_date_range", {})
+
+        first = date_range.get("first")
+        last = date_range.get("last")
+
+        if not first or not last:
+            return None
+
+        return first[:10], last[:10]
+
+    except mcp_client.MCPClientError:
+        return None
+
+def get_schema_context() -> str:
+    """Güncel MCP şemasını LLM için okunabilir metne dönüştürür."""
+
+    result = mcp_client.get_database_schema()
+
+    if result.get("status") != "ok":
+        raise mcp_client.MCPClientError(
+            "Güncel veritabanı şeması alınamadı."
+        )
+
+    tables = result.get("tables", [])
+
+    if not tables:
+        raise mcp_client.MCPClientError(
+            "Veritabanı şeması boş döndü."
+        )
+
+    lines = [
+        "GÜNCEL VERİTABANI ŞEMASI",
+        f"SQL Dialect: {result.get('dialect', 'postgresql')}",
+        "",
+        "GENEL KURALLAR:"
+    ]
+
+    for note in result.get("notes", []):
+        lines.append(f"- {note}")
+
+    for table in tables:
+        lines.append("")
+        lines.append(f"VIEW: {table['name']}")
+        lines.append(
+            f"Açıklama: {table.get('description', '')}"
+        )
+
+        for column in table.get("columns", []):
+            name = column["name"]
+            data_type = column["type"]
+            description = column.get("description", "")
+
+            lines.append(
+                f"  - {name} ({data_type}): {description}"
+            )
+
+    return "\n".join(lines)

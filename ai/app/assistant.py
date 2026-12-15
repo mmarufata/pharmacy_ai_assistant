@@ -1,26 +1,32 @@
-"""Ana akış: soru -> (LLM) SQL -> çalıştır -> (LLM) özet.
+"""MCP entegreli Text-to-SQL asistanının ana akışı.
 
-Gün 1 kapsamı: tek soruluk akış. Henüz YOK (sonraki günlerde eklenecek):
-  - hata düzeltme / yeniden deneme döngüsü (rejected kodlarına göre)
-  - sohbet hafızası (history parametresi şimdilik kullanılmıyor)
-  - gerçek MCP çağrısı (şimdilik sql_tools.execute_readonly_sql stub'ı)
+1. MCP üzerinden güncel veritabanı şemasını alır.
+2. Dinamik system prompt oluşturur.
+3. Gemini ile doğal dildeki sorudan SQL üretir.
+4. SQL sorgusunu MCP Server üzerinden çalıştırır.
+5. Sonuçları Gemini ile doğal dilde açıklar.
+
+Henüz eklenmeyen özellikler:
+- Otomatik SQL hata düzeltme ve yeniden deneme.
+- Sohbet hafızası.
 """
 import datetime
 import json
 import re
 
-from . import llm, prompts, sql_tools
-
-_system_prompt_cache = {}
-
+from . import llm, prompts, sql_tools, mcp_client
 
 def _system_prompt():
     today = datetime.date.today()
-    if today not in _system_prompt_cache:
-        _system_prompt_cache.clear()
-        _system_prompt_cache[today] = prompts.build_system_prompt(today, sql_tools.get_data_range())
-    return _system_prompt_cache[today]
 
+    schema_context = sql_tools.get_schema_context()
+    data_range = sql_tools.get_data_range()
+
+    return prompts.build_system_prompt(
+        today,
+        data_range,
+        schema_context
+    )
 
 def parse_llm_json(text):
     """Modelin JSON yanıtını ayrıştırır. Bozuksa SQL olarak yorumlamayı dener."""
@@ -75,6 +81,15 @@ def answer_question(question, history=None):
     except llm.LLMError as e:
         out["message"] = f"Yapay zekâ servisine ulaşılamadı: {e}"
         return out
+
+    except mcp_client.MCPClientError:
+        out["message"] = (
+            "Güncel veritabanı şeması alınamadı."
+        )
+        return out
+
+    plan = parse_llm_json(raw)
+
 
     plan = parse_llm_json(raw)
     if plan["action"] == "refuse":

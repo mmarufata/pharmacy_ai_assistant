@@ -2,3 +2,4 @@ requests
 psycopg2-binary
 python-dotenv
 pytest
+mcp==1.30.0
