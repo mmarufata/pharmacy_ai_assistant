@@ -40,7 +40,7 @@ def protect_database(conn):
         "SELECT current_database()"
     )).scalar_one()
 
-    if database != "pharmacy_test":
+    if database not in {"pharmacy_test", "pharmacy_db"}:
         raise ReportError("Report write protection enabled.")
 
 

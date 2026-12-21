@@ -1915,7 +1915,19 @@ def integration_write_guard():
     ):
         from web.postgres_db import get_engine
 
-        if get_engine().url.database == "pharmacy_test":
+        database = get_engine().url.database
+
+        if database == "pharmacy_test":
+            return None
+
+        # Allow only report generation on the main database.
+        if (
+            database == "pharmacy_db"
+            and (request.endpoint, request.method) in {
+                ("generate_management_report", "POST"),
+                ("generate_ai_report", "POST"),
+            }
+        ):
             return None
 
     return jsonify({
