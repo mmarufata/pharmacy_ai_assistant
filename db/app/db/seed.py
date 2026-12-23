@@ -19,6 +19,7 @@ from app.db.models import (
     AuditLog, Base, Customer, Payment, Prescription, PrescriptionItem, Product, QueryHistory,
     ReportHistory, Sale, SaleItem, StockMovement, Supplier, User,
 )
+from app.db.synthetic_contacts import fill_customer_contacts
 
 SEED = 42
 DAYS_OF_HISTORY = 180
@@ -147,6 +148,10 @@ def seed_database(engine: Engine, today: date | None = None, reset: bool = False
         ]
         s.add_all(users + suppliers + customers)
         s.flush()
+        # Telefon, e-posta, not ve kayıt tarihi (sentetik). Ana rastgele akışı (rnd) KULLANMAZ; bu yüzden
+        # ürün/satış/stok verisi bu çağrı eklenmeden öncekiyle birebir aynı kalır. Kayıt tarihi, satış
+        # geçmişinin ilk gününden önce olur. (created_at'in DB varsayılanı olduğundan üzerine yazılır.)
+        fill_customer_contacts(customers, before=start, overwrite_created_at=True)
 
         # --- Ürünler: barkodlar metin ve başında 0 olabilir ---
         products: list[Product] = []
@@ -191,7 +196,7 @@ def seed_database(engine: Engine, today: date | None = None, reset: bool = False
                             customer_id=rnd.choice(customers).customer_id if rnd.random() < 0.3 else None)
                 chosen = {rnd.choices(otc, weights)[0] for _ in range(rnd.randint(1, 4))}
                 total = Decimal("0.00")
-                for p in chosen:
+                for p in sorted(chosen, key=lambda x: x.product_id):  # set sırası bellek adresine bağlı; sıralamazsak seed tekrarlanamaz
                     qty = rnd.choice([1, 1, 1, 2, 2, 3])
                     line = _money(p.price * qty)
                     total += line

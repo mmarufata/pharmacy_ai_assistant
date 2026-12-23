@@ -120,3 +120,155 @@ def test_foreign_keys_enforced(db):
     with pytest.raises(IntegrityError):
         with Session(db) as s, s.begin():
             s.add(SaleItem(sale_id=-1, product_id=-1, quantity=1, unit_price=Decimal("1"), line_total=Decimal("1")))
+
+
+# ---------------------------------------------------------------------------
+# Müşteri iletişim verisi (sentetik): telefon, e-posta, not, kayıt tarihi
+# ---------------------------------------------------------------------------
+
+def test_every_customer_has_phone_and_created_at(db):
+    assert q(db, "select count(*) from customers") > 0
+    assert q(db, "select count(*) from customers where phone is null") == 0
+    assert q(db, "select count(*) from customers where created_at is null") == 0
+
+
+def test_customer_emails_filled_according_to_fill_rate(db):
+    from app.db.synthetic_contacts import EMAIL_FILL_RATE
+    nulls = q(db, "select count(*) from customers where email is null")
+    if EMAIL_FILL_RATE >= 1.0:
+        assert nulls == 0
+    else:
+        assert 0 < nulls < q(db, "select count(*) from customers")
+
+
+def test_customer_phone_and_email_formats_match_web_rules(db):
+    # web/app.py: telefon 05 + 9 rakam; e-posta x@y.z, en çok 254 karakter
+    assert q(db, "select count(*) from customers where phone !~ '^05[0-9]{9}$'") == 0
+    assert q(db, "select count(*) from customers where email is not null and email !~ '^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$'") == 0
+    assert q(db, "select count(*) from customers where length(email) > 254 or length(notes) > 500") == 0
+
+
+def test_customer_phone_and_email_are_unique(db):
+    assert q(db, "select count(*) - count(distinct phone) from customers") == 0
+    assert q(db, "select count(email) - count(distinct email) from customers") == 0
+
+
+def test_customer_emails_use_reserved_example_domain(db):
+    assert q(db, "select count(*) from customers where email is not null and email !~ '@example\\.com$'") == 0
+
+
+def test_customer_notes_are_optional_but_present_for_some(db):
+    total = q(db, "select count(*) from customers")
+    filled = q(db, "select count(notes) from customers")
+    assert 0 < filled < total
+
+
+def test_customers_registered_before_any_sale_or_prescription(db):
+    assert q(db, "select count(*) from customers where created_at >= (select min(sale_date) from sales)") == 0
+    assert q(db, "select count(*) from customers where created_at::date >= (select min(prescription_date) from prescriptions)") == 0
+
+
+def test_contact_data_does_not_change_the_rest_of_the_seed(db):
+    # İletişim verisi ana rastgele akışı kullanmaz; satış/stok tutarlılığı bozulmamış olmalı
+    assert q(db, """select count(*) from sales s where s.total_amount <>
+                    (select sum(line_total) from sale_items i where i.sale_id=s.sale_id)""") == 0
+    assert q(db, """select count(*) from products p where p.stock_quantity <>
+                    coalesce((select sum(quantity) from stock_movements m where m.product_id=p.product_id),0)""") == 0
+
+
+# --- backfill betiği: veri kaybettirmez, dolu alana dokunmaz, tekrarlanabilir ---
+
+@pytest.fixture
+def blank_customers(db):
+    """Boş iletişim alanlı 3 geçici müşteri + 1 'elle girilmiş' (dolu) müşteri; test sonunda silinir."""
+    from app.db.models import Customer
+    with Session(db) as s, s.begin():
+        rows = [Customer(first_name="Geçici", last_name=f"Test{i}", insurance_status="none") for i in range(3)]
+        manual = Customer(first_name="Elle", last_name="Girilmiş", insurance_status="none",
+                          phone="05321234567", email="gercek@ornek.com", notes="elle yazılmış not")
+        s.add_all(rows + [manual])
+        s.flush()
+        ids = [r.customer_id for r in rows] + [manual.customer_id]
+    yield ids
+    with db.begin() as conn:
+        conn.exec_driver_sql("delete from customers where customer_id = any(%s)", (ids,))
+
+
+def _row(db, cid):
+    with db.connect() as c:
+        return c.exec_driver_sql("select phone, email, notes, created_at from customers where customer_id=%s", (cid,)).one()
+
+
+def test_backfill_dry_run_writes_nothing(db, blank_customers):
+    from scripts.backfill_customer_contacts import run
+    counts = run(apply=False, up_to_id=None)
+    assert counts["customers_changed"] >= 3 and counts["phone"] >= 3
+    assert _row(db, blank_customers[0])[0] is None   # hiçbir şey kaydedilmedi
+
+
+def test_backfill_apply_fills_blanks_and_keeps_manual_values(db, blank_customers):
+    from scripts.backfill_customer_contacts import run
+    run(apply=True, up_to_id=None)
+    blank, manual = _row(db, blank_customers[0]), _row(db, blank_customers[3])
+    assert blank[0] and blank[1] and blank[3]                                   # dolduruldu
+    assert manual[:3] == ("05321234567", "gercek@ornek.com", "elle yazılmış not")  # elle girilene dokunulmadı
+
+
+def test_backfill_second_run_changes_nothing(db, blank_customers):
+    from scripts.backfill_customer_contacts import run
+    run(apply=True, up_to_id=None)
+    again = run(apply=True, up_to_id=None)
+    assert again["customers_changed"] == 0 and again["phone"] == 0 and again["email"] == 0
+
+
+def test_backfill_up_to_id_protects_newer_customers(db, blank_customers):
+    from scripts.backfill_customer_contacts import run
+    run(apply=True, up_to_id=min(blank_customers) - 1)
+    assert _row(db, blank_customers[0])[0] is None
+
+
+def test_backfill_apply_requires_matching_database_confirmation(db, monkeypatch, capsys):
+    from scripts import backfill_customer_contacts as bf
+    # kapsam (--up-to-id) verilmiş olsun ki test yalnızca VERİTABANI ONAYINI sınasın
+    monkeypatch.setattr("sys.argv", ["backfill", "--apply", "--up-to-id", "1", "--confirm-database", "yanlis_db"])
+    assert bf.main() == 2
+    monkeypatch.setattr("sys.argv", ["backfill", "--apply", "--up-to-id", "1"])
+    assert bf.main() == 2
+    assert "--confirm-database" in capsys.readouterr().err
+
+
+def test_backfill_output_never_prints_contact_values(db, blank_customers, monkeypatch, capsys):
+    from scripts import backfill_customer_contacts as bf
+    monkeypatch.setattr("sys.argv", ["backfill"])  # kuru çalışma
+    assert bf.main() == 0
+    out = capsys.readouterr().out
+    assert "@example.com" not in out and "0500" not in out and "KURU ÇALIŞMA" in out
+
+
+def test_backfill_late_created_at_needs_explicit_flag_and_up_to_id(db, blank_customers):
+    from datetime import datetime
+    from scripts.backfill_customer_contacts import run
+    with db.begin() as conn:  # seed anının zamanı gibi 'şimdi' ile dolmuş kayıt tarihi
+        conn.exec_driver_sql("update customers set created_at = now() where customer_id = %s", (blank_customers[0],))
+    # bayrak yok: tarih korunur ama tespit edilir
+    counts = run(apply=True, up_to_id=None)
+    assert counts["late_created_at"] >= 1
+    assert _row(db, blank_customers[0])[3].date() >= datetime.now().date().replace(day=1)  # hâlâ 'şimdi'
+    # bayrak up_to_id olmadan reddedilir
+    with pytest.raises(ValueError):
+        run(apply=True, up_to_id=None, fix_late_created_at=True)
+    # bayrak + up_to_id: düzeltilir; kapsam dışı kalan müşteriye dokunulmaz
+    run(apply=True, up_to_id=max(blank_customers), fix_late_created_at=True)
+    assert _row(db, blank_customers[0])[3].date() < q(db, "select min(sale_date)::date from sales")   # ilk satıştan ÖNCE
+
+
+def test_backfill_apply_requires_explicit_scope(db, blank_customers, monkeypatch, capsys):
+    from scripts import backfill_customer_contacts as bf
+    # sınır (--up-to-id) veya --all-customers verilmeden --apply reddedilir ve HİÇBİR ŞEY yazılmaz
+    monkeypatch.setattr("sys.argv", ["backfill", "--apply", "--confirm-database", "pharmacy_test"])
+    assert bf.main() == 2
+    assert "--up-to-id" in capsys.readouterr().err
+    assert _row(db, blank_customers[0])[0] is None
+    # --fix-late-created-at, --up-to-id olmadan reddedilir
+    monkeypatch.setattr("sys.argv", ["backfill", "--fix-late-created-at"])
+    assert bf.main() == 2

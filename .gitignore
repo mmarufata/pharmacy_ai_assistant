@@ -40,3 +40,4 @@ __pycache__/
 /db/migration_backups/
 *.dump
 *.pgdump
+pharmacy_db_before_contacts.backup

@@ -87,3 +87,14 @@ def test_views_expose_no_sensitive_columns(db):
 def test_only_allowlisted_views_exist_in_ai_schema(db):
     objs = {r[0] for r in run("SELECT table_name FROM information_schema.tables WHERE table_schema = 'ai'")}
     assert objs == set(view_names())
+
+
+def test_customer_contact_data_is_not_exposed_to_ai(db):
+    cols = run("SELECT table_name, column_name FROM information_schema.columns WHERE table_schema = 'ai'")
+    names = {c for _, c in cols}
+    assert not (names & {"email", "notes", "created_at"})
+    assert {t for t, c in cols if c == "phone"} == {"suppliers"}   # telefon yalnızca TEDARİKÇİ görünümünde
+    for sql in ("SELECT phone FROM public.customers", "SELECT email FROM public.customers",
+                "SELECT notes FROM public.customers", "SELECT * FROM customers"):
+        with pytest.raises(DBAPIError):
+            run(sql)

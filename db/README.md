@@ -60,7 +60,7 @@ export TEST_DATABASE_URL="postgresql+psycopg://pharmacy_owner:...@localhost:5432
 export TEST_AI_READONLY_DATABASE_URL="postgresql+psycopg://ai_readonly:...@localhost:5432/pharmacy_test"
 python -m pytest -q                   # bu değişkenler yoksa DB testleri atlanır, doğrulayıcı testleri yine çalışır
 ```
-Son çalıştırma: **146 test geçti** (PostgreSQL 16, Python 3.12).
+Son çalıştırma: **184 test geçti** (PostgreSQL 16, Python 3.12).
 
 ## Klasör yapısı
 
@@ -77,7 +77,7 @@ app/
   mcp_server/tools.py       4 aracın mantığı (MCP'den bağımsız, test edilebilir)
   mcp_server/server.py      FastMCP sarmalayıcı (stdio)
 scripts/setup_db.py, seed_db.py
-tests/                      146 test
+tests/                      184 test
 ```
 
 ## ER → kod eşlemesi ve ER'DEN SAPMALAR (ekip onayı gerekir)
@@ -137,6 +137,29 @@ Sorgu/rapor geçmişi (`query_history`, `report_history`) yazımı henüz bağla
 | 6 | Rapor sorgularının JOIN/filtre doğruluğu, performans | 🔶 İlişki ve tutarlılık testleri var; rapor bazlı beklenen-sonuç karşılaştırmaları ve `EXPLAIN` incelemesi yapılmadı |
 | 7 | Denetim kayıtları, iptal/iade sorgusu, veri tutarsızlığı kontrolleri | 🔶 MCP olayları loglanıyor; kullanıcı eylemleri (giriş vb.) Flask'tan loglanmalı; **veri kalitesi kontrolleri yapılmadı** |
 | 8 | Testlerin tekrarı, mimari/DB dokümantasyonu | 🔶 Testler hazır; diyagramlar ve nihai doküman yazılmadı |
+
+## Müşteri iletişim verisi (sentetik)
+
+`customers` tablosundaki `phone`, `email`, `notes` ve `created_at` alanları seed ile doldurulur
+(`app/db/synthetic_contacts.py`). Değerler kasıtlı olarak belirgin biçimde YAPAYDIR:
+
+| Alan | Üretim | Not |
+|---|---|---|
+| `phone` | `0500` + müşteri numarası (7 hane), örn. `05000000042` | Web kuralıyla uyumlu (`05` + 9 rakam). Herkeste dolu. |
+| `email` | `ad.soyad.<id>@example.com` (Türkçe karakterler ASCII'ye çevrilir) | `example.com` RFC 2606'da örnek amaçlı ayrılmıştır. Oran: `EMAIL_FILL_RATE` (varsayılan 1.0). |
+| `notes` | Kısa, sağlık içermeyen notlar ("Fatura istiyor" vb.) | İsteğe bağlı alan; yaklaşık %25 dolu (`NOTE_FILL_RATE`). |
+| `created_at` | İlk satış/reçete tarihinden ÖNCE (en çok 1 yıl) | Müşteri, kendi satışından sonra kayıtlı görünmez. |
+
+* **Deterministik:** her müşteri kendi sabit tohumlu üretecini kullanır; ana seed'in rastgele akışına dokunulmaz.
+* **Yapay zekâya KAPALI:** bu alanlar `ai` görünümlerinde yoktur (`phone` yalnızca *tedarikçi* görünümündedir).
+* **Mevcut veritabanı için** (seed zaten çalışmışsa veri tekrar üretilmez): `scripts/backfill_customer_contacts.py`.
+  Veri SİLMEZ, yalnızca NULL alanları doldurur; varsayılan **kuru çalışma**dır.
+  ```
+  python -m scripts.backfill_customer_contacts                       # ne yapılacağını sayar
+  python -m scripts.backfill_customer_contacts --apply --confirm-database pharmacy_db --up-to-id 300
+  ```
+  `--up-to-id` seed'den gelen müşterilerle sınırlar (arayüzden eklenen gerçek kayıtlara sahte veri yazılmaz).
+  Kayıt tarihi seed anının zamanı olarak kalmışsa `--fix-late-created-at` ekleyin. Önce `pg_dump` ile yedek alın.
 
 ## Bilinen sınırlılıklar (dürüst liste)
 

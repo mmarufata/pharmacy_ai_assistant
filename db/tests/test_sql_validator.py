@@ -21,6 +21,7 @@ ALLOWED = [
     "SELECT payment_method, COUNT(*) FROM payments GROUP BY payment_method",
     "SELECT SUM(sgk_covered_amount), SUM(patient_copay) FROM prescription_items",
     "SELECT product_id FROM products UNION SELECT product_id FROM sale_items",
+    "SELECT name, phone FROM suppliers",   # tedarikçi iletişimi (iş bilgisi) açıktır
 ]
 
 # (sql, beklenen hata kodu)
@@ -42,6 +43,10 @@ BLOCKED = [
     ("SELECT * FROM public.products", "TABLE_NOT_ALLOWED"),
     ("SELECT * FROM audit_logs", "TABLE_NOT_ALLOWED"),
     ("SELECT * FROM customers", "TABLE_NOT_ALLOWED"),
+    ("SELECT phone, email FROM customers", "TABLE_NOT_ALLOWED"),
+    ("SELECT notes FROM public.customers", "TABLE_NOT_ALLOWED"),
+    ("SELECT email FROM sales", "COLUMN_NOT_ALLOWED"),
+    ("SELECT phone FROM sales", "COLUMN_NOT_ALLOWED"),
     ("SELECT * FROM pg_catalog.pg_tables", "TABLE_NOT_ALLOWED"),
     ("SELECT * FROM information_schema.tables", "TABLE_NOT_ALLOWED"),
     ("SELECT * FROM otherdb.ai.products", "TABLE_NOT_ALLOWED"),
