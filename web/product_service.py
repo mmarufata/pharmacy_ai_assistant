@@ -245,6 +245,34 @@ def update_product(product_id, data, user_id=None):
             "product_id": product_id
         }
 
+        package_table = conn.execute(text("""
+            SELECT to_regclass('public.product_packages')
+        """)).scalar_one()
+
+        if package_table is not None:
+
+            from web.package_inventory import tracked_count
+
+            if parameters["stock"] < tracked_count(conn, product_id):
+                raise ValueError(
+                    "Stok miktari takip edilen kutu sayisindan az olamaz."
+                )
+
+            if parameters["barcode"] != current["barcode"]:
+
+                history_exists = conn.execute(text("""
+                    SELECT EXISTS (
+                        SELECT 1
+                        FROM public.product_packages
+                        WHERE product_id = :id
+                    )
+                """), {"id": product_id}).scalar_one()
+
+                if history_exists:
+                    raise ValueError(
+                        "Kutu gecmisi bulunan urunun barkodu degistirilemez."
+                    )
+
         updated_id = conn.execute(text("""
             UPDATE public.products
             SET

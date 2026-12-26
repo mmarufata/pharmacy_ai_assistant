@@ -103,6 +103,14 @@ def get_product(conn, product_id, quantity):
     if product["stock_quantity"] < quantity:
         raise PrescriptionError("Yetersiz stok.", 409)
 
+    from web.package_inventory import tracked_count
+
+    if product["stock_quantity"] - tracked_count(conn, product_id) < quantity:
+        raise PrescriptionError(
+            "Takip edilen veya emanet kutular karekod olmadan kullanilamaz.",
+            409
+        )
+
     return product
 
 

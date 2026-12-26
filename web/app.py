@@ -1863,6 +1863,9 @@ def get_query_history():
 from web.report_routes import register_report_routes
 register_report_routes(app)
 
+from web.package_routes import register_package_routes
+register_package_routes(app)
+
 # Temporary database migration protection
 
 
@@ -1910,6 +1913,12 @@ def integration_write_guard():
             ("change_staff_status", "PATCH"),
             ("generate_management_report", "POST"),
             ("generate_ai_report", "POST"),
+            ("scan_package", "POST"),
+            ("register_existing_package_api", "POST"),
+            ("receive_package_api", "POST"),
+            ("return_package_api", "POST"),
+            ("reserve_package_api", "POST"),
+            ("release_reservation_api", "POST"),
             ("save_settings", "POST"),
         }
     ):

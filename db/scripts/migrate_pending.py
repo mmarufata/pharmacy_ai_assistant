@@ -1,4 +1,4 @@
-"""Eksik migration'ları (003-006) VERİ SİLMEDEN, tek transaction içinde uygular.
+"""Eksik migration'ları (003-009) VERİ SİLMEDEN, tek transaction içinde uygular.
 
 Neden var?
   * setup_db.py (create_all) mevcut tablolara sütun eklemez; 004/005/006 modellerde yoktur.
@@ -157,11 +157,192 @@ def apply_006(conn):
     _run_file(conn, "006_ai_report_history.sql")  # IF NOT EXISTS'li, güvenli
 
 
+
+PACKAGE_COLUMNS = {
+    "package_id", "product_id", "gtin", "serial_number",
+    "lot_number", "expiry_date", "status", "supplier_id",
+    "registered_by", "created_at", "updated_at"
+}
+
+PACKAGE_EVENT_COLUMNS = {
+    "event_id", "package_id", "event_type", "from_status",
+    "to_status", "user_id", "stock_movement_id",
+    "sale_item_id", "note", "created_at"
+}
+
+PACKAGE_CONSTRAINTS = {
+    "product_packages_gtin_serial_unique",
+    "product_packages_gtin_check",
+    "product_packages_serial_check",
+    "product_packages_lot_check",
+    "product_packages_status_check"
+}
+
+PACKAGE_EVENT_CONSTRAINTS = {
+    "package_events_type_check",
+    "package_events_from_status_check",
+    "package_events_to_status_check",
+    "package_events_transition_check"
+}
+
+PACKAGE_INDEXES = {
+    "idx_product_packages_product_status",
+    "idx_product_packages_expiry",
+    "idx_package_events_package_time"
+}
+
+
+def state_007(conn):
+
+    packages = _table_exists(conn, "product_packages")
+    events = _table_exists(conn, "product_package_events")
+
+    indexes = [
+        _index_exists(conn, name)
+        for name in PACKAGE_INDEXES
+    ]
+
+    if not packages and not events and not any(indexes):
+        return MISSING
+
+    if not packages or not events:
+        return PARTIAL
+
+    if not PACKAGE_COLUMNS <= _columns(conn, "product_packages"):
+        return PARTIAL
+
+    if not PACKAGE_EVENT_COLUMNS <= _columns(
+        conn, "product_package_events"
+    ):
+        return PARTIAL
+
+    if not PACKAGE_CONSTRAINTS <= _constraint_names(
+        conn, "product_packages"
+    ):
+        return PARTIAL
+
+    if not PACKAGE_EVENT_CONSTRAINTS <= _constraint_names(
+        conn, "product_package_events"
+    ):
+        return PARTIAL
+
+    if not all(indexes):
+        return PARTIAL
+
+    return APPLIED
+
+
+def apply_007(conn):
+    _run_file(conn, "007_product_package_tracking.sql")
+
+
+
+def state_008(conn):
+
+    exists = _table_exists(conn, "supplier_returns")
+
+    definitions = dict(conn.execute(text("""
+        SELECT conname, pg_get_constraintdef(oid)
+        FROM pg_constraint
+        WHERE conrelid = 'public.stock_movements'::regclass
+          AND conname IN (
+              'ck_stock_movement_type',
+              'ck_stock_movement_sign'
+          )
+    """)).all())
+
+    type_updated = "supplier_return" in definitions.get(
+        "ck_stock_movement_type", ""
+    )
+
+    sign_updated = "supplier_return" in definitions.get(
+        "ck_stock_movement_sign", ""
+    )
+
+    index = _index_exists(
+        conn, "idx_supplier_returns_supplier_date"
+    )
+
+    if not exists and not type_updated and not sign_updated and not index:
+        return MISSING
+
+    if not exists or not type_updated or not sign_updated or not index:
+        return PARTIAL
+
+    required = {
+        "return_id", "package_id", "supplier_id",
+        "stock_movement_id", "reason",
+        "returned_by", "returned_at"
+    }
+
+    constraints = {
+        "supplier_returns_package_unique",
+        "supplier_returns_movement_unique",
+        "supplier_returns_reason_check"
+    }
+
+    if not required <= _columns(conn, "supplier_returns"):
+        return PARTIAL
+
+    if not constraints <= _constraint_names(conn, "supplier_returns"):
+        return PARTIAL
+
+    return APPLIED
+
+
+def apply_008(conn):
+    _run_file(conn, "008_supplier_returns.sql")
+
+
+
+def state_009(conn):
+
+    exists = _table_exists(conn, "package_reservations")
+
+    indexes = all(
+        _index_exists(conn, name)
+        for name in (
+            "idx_package_reservations_active",
+            "idx_package_reservations_customer_status"
+        )
+    )
+
+    if not exists:
+        return MISSING
+
+    columns = {
+        "reservation_id", "package_id", "customer_id",
+        "status", "due_date", "note", "reserved_by",
+        "created_at", "closed_by", "closed_at"
+    }
+
+    constraints = {
+        "package_reservations_status_check",
+        "package_reservations_closed_check"
+    }
+
+    if (
+        columns <= _columns(conn, "package_reservations")
+        and constraints <= _constraint_names(conn, "package_reservations")
+        and indexes
+    ):
+        return APPLIED
+
+    return PARTIAL
+
+
+def apply_009(conn):
+    _run_file(conn, "009_package_reservations.sql")
+
+
 STEPS = [
     ("003_staff_account_management", state_003, apply_003),
     ("004_report_archive", state_004, apply_004),
     ("005_application_settings", state_005, apply_005),
     ("006_ai_report_history", state_006, apply_006),
+    ("007_product_package_tracking", state_007, apply_007),
+    ("008_supplier_returns", state_008, apply_008),
+    ("009_package_reservations", state_009, apply_009),
 ]
 
 

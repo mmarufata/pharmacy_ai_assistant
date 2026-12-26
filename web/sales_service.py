@@ -4,6 +4,12 @@ from decimal import Decimal
 from sqlalchemy import text
 from web.postgres_db import get_connection
 from web.audit_service import record_action
+from web.package_inventory import (
+    InventoryError,
+    plan_package_sale,
+    record_package_sale,
+    refund_tracked_packages
+)
 
 
 class SaleError(Exception):
@@ -108,18 +114,30 @@ def create_sale(data, user_id):
         if product["category"] == "Re\u00e7eteli \u0130la\u00e7":
             raise SaleError("Receteli urun recete modulunden islenmelidir.")
 
-        expiry = product["expiry_date"]
-
-        if expiry is None:
-
-            if product["category"] != "Medikal Malzeme":
-                raise SaleError("Urunun SKT bilgisi eksik.")
-
-        elif expiry < date.today():
-            raise SaleError("Son kullanma tarihi gecmis urun satilamaz.")
-
         if product["stock_quantity"] < quantity:
             raise SaleError("Yetersiz stok.")
+
+        try:
+            selected_packages = plan_package_sale(
+                conn,
+                product,
+                quantity,
+                data.get("package_ids", []),
+                customer_id
+            )
+        except InventoryError as exc:
+            raise SaleError(str(exc), 409) from exc
+
+        if quantity > len(selected_packages):
+            expiry = product["expiry_date"]
+
+            if expiry is None:
+
+                if product["category"] != "Medikal Malzeme":
+                    raise SaleError("Urunun SKT bilgisi eksik.")
+
+            elif expiry < date.today():
+                raise SaleError("Son kullanma tarihi gecmis urun satilamaz.")
 
         unit_price = product["price"]
         total = unit_price * quantity
@@ -141,7 +159,7 @@ def create_sale(data, user_id):
             "customer_id": customer_id
         }).scalar_one()
 
-        conn.execute(text("""
+        sale_item_id = conn.execute(text("""
             INSERT INTO public.sale_items (
                 sale_id, product_id, quantity,
                 unit_price, line_total
@@ -150,13 +168,14 @@ def create_sale(data, user_id):
                 :sale_id, :product_id, :quantity,
                 :unit_price, :total
             )
+            RETURNING sale_item_id
         """), {
             "sale_id": sale_id,
             "product_id": product_id,
             "quantity": quantity,
             "unit_price": unit_price,
             "total": total
-        })
+        }).scalar_one()
 
         conn.execute(text("""
             INSERT INTO public.payments (
@@ -194,6 +213,10 @@ def create_sale(data, user_id):
             "description": "Sale #" + str(sale_id)
         })
 
+        record_package_sale(
+            conn, selected_packages, sale_item_id, user_id
+        )
+
         record_action(
             conn, user_id, "sale_created",
             "Sale #" + str(sale_id)
@@ -205,6 +228,7 @@ def create_sale(data, user_id):
         "sale_id": sale_id,
         "customer_id": customer_id,
         "remaining_stock": remaining,
+        "tracked_packages_sold": len(selected_packages),
         "total_price": float(total),
         "payment_method": payment_method
     }
@@ -286,6 +310,13 @@ def refund_sale(sale_id, user_id):
                 "user_id": user_id,
                 "description": "Refund #" + str(sale_id)
             })
+
+            try:
+                refund_tracked_packages(
+                    conn, sale_id, item["product_id"], user_id
+                )
+            except InventoryError as exc:
+                raise SaleError(str(exc), 409) from exc
 
         conn.execute(text("""
             UPDATE public.sales

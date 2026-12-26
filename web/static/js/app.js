@@ -3715,6 +3715,10 @@ document.addEventListener("DOMContentLoaded", function () {
                 window.setupStaffPage(extraPage);
             }
 
+            if (normalizedMenuName === "Karekod ve Kutu Takibi") {
+                window.setupPackagePage(extraPage);
+            }
+
             if (normalizedMenuName === "Re\u00e7eteler") {
                 setupPrescriptionPage();
             }
