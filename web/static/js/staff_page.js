@@ -457,7 +457,244 @@
             }
         };
 
+
+        const permissionLabels = {
+            sales_financials: [
+                "Sat\u0131\u015f ve finansal bilgiler",
+                "Ciro, sat\u0131\u015f ge\u00e7mi\u015fi ve finansal rapor eri\u015fimi"
+            ],
+            create_sales: [
+                "Sat\u0131\u015f yapma",
+                "Yeni sat\u0131\u015f i\u015flemi olu\u015fturma"
+            ],
+            refund_sales: [
+                "Sat\u0131\u015f iadesi",
+                "Tamamlanan sat\u0131\u015flar\u0131 iade etme"
+            ],
+            edit_products: [
+                "\u00dcr\u00fcn ve stok y\u00f6netimi",
+                "\u00dcr\u00fcn ekleme ve stok bilgilerini d\u00fczenleme"
+            ],
+            manage_customers: [
+                "M\u00fc\u015fteri y\u00f6netimi",
+                "M\u00fc\u015fteri kay\u0131tlar\u0131n\u0131 olu\u015fturma ve d\u00fczenleme"
+            ],
+            manage_prescriptions: [
+                "Re\u00e7ete i\u015flemleri",
+                "Rol\u00fc kapsam\u0131nda re\u00e7ete i\u015flemleri yapma"
+            ],
+            use_ai: [
+                "AI Asistan",
+                "Yapay zek\u00e2 sorgular\u0131na eri\u015fim"
+            ]
+        };
+
+        const permissionDialog = document.createElement("dialog");
+
+        permissionDialog.className = "staff-permission-dialog";
+
+        permissionDialog.innerHTML = `
+            <header class="permission-header">
+                <div>
+                    <h2>Personel Yetkileri</h2>
+                    <p id="permissionPerson"></p>
+                </div>
+                <button type="button" id="permissionClose">Kapat</button>
+            </header>
+
+            <form id="permissionForm">
+                <div id="permissionList"></div>
+
+                <p class="permission-note">
+                    Personelin rol\u00fcne tan\u0131ml\u0131 olmayan yetkiler a\u00e7\u0131lamaz.
+                    Finansal veriler ayr\u0131 izin kapsam\u0131nda korunur.
+                </p>
+
+                <div id="permissionError" role="alert"></div>
+
+                <footer class="permission-footer">
+                    <button type="button" id="permissionCancel">Vazge\u00e7</button>
+                    <button type="submit" id="permissionSave">Yetkileri Kaydet</button>
+                </footer>
+            </form>
+        `;
+
+        root.appendChild(permissionDialog);
+
+        const permEl = id =>
+            permissionDialog.querySelector("#" + id);
+
+        let permissionRecord = null;
+        let permissionBusy = false;
+
+        function addPermissionButtons() {
+
+            for (const button of el("staffRows").querySelectorAll("[data-edit]")) {
+
+                const id = Number(button.dataset.edit);
+                const record = records.find(r => r.user_id === id);
+
+                if (!record || record.role === "admin") continue;
+
+                const parent = button.parentElement;
+
+                if (parent.querySelector("[data-permission]")) continue;
+
+                const permissions = document.createElement("button");
+
+                permissions.type = "button";
+                permissions.className = "staff-permission-trigger";
+                permissions.dataset.permission = String(id);
+                permissions.textContent = "Yetkiler";
+
+                parent.appendChild(permissions);
+            }
+        }
+
+        new MutationObserver(addPermissionButtons).observe(
+            el("staffRows"),
+            {childList: true, subtree: true}
+        );
+
+        addPermissionButtons();
+
+        function closePermissions() {
+            if (!permissionBusy) permissionDialog.close();
+        }
+
+        permEl("permissionClose").onclick = closePermissions;
+        permEl("permissionCancel").onclick = closePermissions;
+
+        permissionDialog.addEventListener("cancel", event => {
+            if (permissionBusy) event.preventDefault();
+        });
+
+        async function openPermissions(record) {
+
+            if (permissionBusy || permissionDialog.open) return;
+
+            permissionBusy = true;
+
+            try {
+
+                const profile = await api(
+                    "/api/staff/" + record.user_id + "/permissions"
+                );
+
+                if (!root.isConnected) return;
+
+                permissionRecord = record;
+
+                permEl("permissionPerson").textContent =
+                    [record.first_name, record.last_name]
+                        .filter(Boolean).join(" ") ||
+                    record.full_name || record.name ||
+                    record.username || "Personel";
+
+                const list = permEl("permissionList");
+                list.replaceChildren();
+
+                for (const [key, labels] of Object.entries(permissionLabels)) {
+
+                    const row = document.createElement("label");
+                    row.className = "permission-row";
+
+                    const content = document.createElement("div");
+
+                    const title = document.createElement("strong");
+                    title.textContent = labels[0];
+
+                    const desc = document.createElement("small");
+                    desc.textContent = labels[1];
+
+                    content.append(title, desc);
+
+                    const input = document.createElement("input");
+                    input.type = "checkbox";
+                    input.className = "permission-switch";
+                    input.dataset.permissionKey = key;
+
+                    input.checked = Boolean(profile.permissions[key]);
+                    input.disabled = !profile.configurable.includes(key);
+
+                    if (input.disabled) {
+                        desc.textContent += " \u00b7 Rol izin vermiyor";
+                        row.classList.add("permission-unavailable");
+                    }
+
+                    row.append(content, input);
+                    list.appendChild(row);
+                }
+
+                permEl("permissionError").textContent = "";
+                permissionDialog.showModal();
+
+            } catch (error) {
+                message(error.message, true);
+            } finally {
+                permissionBusy = false;
+            }
+        }
+
+        permEl("permissionForm").onsubmit = async event => {
+
+            event.preventDefault();
+
+            if (!permissionRecord || permissionBusy) return;
+
+            const permissions = {};
+
+            permissionDialog.querySelectorAll(
+                "[data-permission-key]:not(:disabled)"
+            ).forEach(input => {
+                permissions[input.dataset.permissionKey] = input.checked;
+            });
+
+            permissionBusy = true;
+            permEl("permissionSave").disabled = true;
+            permEl("permissionError").textContent = "";
+
+            try {
+
+                await api(
+                    "/api/staff/" +
+                    permissionRecord.user_id +
+                    "/permissions",
+                    "PUT",
+                    {permissions}
+                );
+
+                permissionDialog.close();
+                message("Personel yetkileri g\u00fcncellendi.");
+
+            } catch (error) {
+
+                permEl("permissionError").textContent = error.message;
+
+            } finally {
+                permissionBusy = false;
+                permEl("permissionSave").disabled = false;
+            }
+        };
+
         el("staffRows").onclick = async event => {
+
+            const permissionButton =
+                event.target.closest("[data-permission]");
+
+            if (permissionButton) {
+
+                const id = Number(
+                    permissionButton.dataset.permission
+                );
+
+                const record = records.find(r => r.user_id === id);
+
+                if (record && !busy) await openPermissions(record);
+
+                return;
+            }
+
 
             const button = event.target.closest("button");
 

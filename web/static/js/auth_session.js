@@ -168,7 +168,62 @@
         }
 
         loginContext = data.login_context || null;
+        document.documentElement.dataset.financialAccess =
+            data.user?.permissions?.sales_financials === true
+                ? "allowed"
+                : "denied";
+
+
+        document.documentElement.dataset.aiAccess =
+            data.user?.permissions?.use_ai === true
+                ? "allowed"
+                : "denied";
+
+        function applyDashboardPermissions() {
+
+            const section = document
+                .getElementById("dashboardAIButton")
+                ?.closest("section");
+
+            if (!section) return;
+
+            section.dataset.aiOnly = "true";
+
+            for (const title of section.querySelectorAll("strong")) {
+
+                if (title.textContent.trim() === "Sat\u0131\u015f Analizi") {
+
+                    const card = title.parentElement?.parentElement;
+
+                    if (card) card.dataset.financialOnly = "true";
+                }
+            }
+
+            if (!data.user?.permissions?.sales_financials) {
+
+                for (const paragraph of section.querySelectorAll("p")) {
+
+                    if (paragraph.textContent.includes("sat\u0131\u015f")) {
+
+                        paragraph.textContent =
+                            "Stok durumunuzu analiz edin ve eczane y\u00f6netimini kolayla\u015ft\u0131r\u0131n.";
+                    }
+                }
+            }
+        }
+
+        if (document.readyState === "loading") {
+            document.addEventListener(
+                "DOMContentLoaded",
+                applyDashboardPermissions,
+                {once: true}
+            );
+        } else {
+            applyDashboardPermissions();
+        }
+
         return data.user;
+
     })
     .catch(() => null);
 

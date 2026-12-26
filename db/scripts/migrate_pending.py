@@ -335,6 +335,92 @@ def apply_009(conn):
     _run_file(conn, "009_package_reservations.sql")
 
 
+def state_010(conn):
+
+    if not _table_exists(conn, "user_permissions"):
+        return MISSING
+
+    columns = {
+        "user_id", "permission_key", "allowed",
+        "updated_by", "updated_at"
+    }
+
+    constraints = {
+        "user_permissions_pk",
+        "user_permissions_key_check"
+    }
+
+    if (
+        columns <= _columns(conn, "user_permissions")
+        and constraints <= _constraint_names(conn, "user_permissions")
+    ):
+        return APPLIED
+
+    return PARTIAL
+
+
+def apply_010(conn):
+    _run_file(conn, "010_user_permissions.sql")
+
+
+
+def state_011(conn):
+
+    tables = (
+        "integration_runs",
+        "integration_run_items"
+    )
+
+    existence = [
+        _table_exists(conn, table)
+        for table in tables
+    ]
+
+    if not any(existence):
+        return MISSING
+
+    if not all(existence):
+        return PARTIAL
+
+    runs_columns = {
+        "run_id", "source_name", "file_name",
+        "file_hash", "status", "rows_total",
+        "rows_valid", "rows_invalid", "changed_count",
+        "created_by", "created_at", "applied_by", "applied_at"
+    }
+
+    items_columns = {
+        "item_id", "run_id", "row_number",
+        "input_barcode", "product_id", "matched_barcode",
+        "previous_stock", "target_stock", "error_message"
+    }
+
+    runs_constraints = {
+        "integration_runs_status_check",
+        "integration_runs_counts_check",
+        "integration_runs_applied_check"
+    }
+
+    items_constraints = {
+        "integration_items_row_unique",
+        "integration_items_stock_check"
+    }
+
+    if (
+        runs_columns <= _columns(conn, "integration_runs")
+        and items_columns <= _columns(conn, "integration_run_items")
+        and runs_constraints <= _constraint_names(conn, "integration_runs")
+        and items_constraints <= _constraint_names(conn, "integration_run_items")
+    ):
+        return APPLIED
+
+    return PARTIAL
+
+
+def apply_011(conn):
+    _run_file(conn, "011_automation_integrations.sql")
+
+
 STEPS = [
     ("003_staff_account_management", state_003, apply_003),
     ("004_report_archive", state_004, apply_004),
@@ -343,6 +429,8 @@ STEPS = [
     ("007_product_package_tracking", state_007, apply_007),
     ("008_supplier_returns", state_008, apply_008),
     ("009_package_reservations", state_009, apply_009),
+    ("010_user_permissions", state_010, apply_010),
+    ("011_automation_integrations", state_011, apply_011),
 ]
 
 

@@ -1866,6 +1866,12 @@ register_report_routes(app)
 from web.package_routes import register_package_routes
 register_package_routes(app)
 
+from web.permission_routes import register_permission_routes
+register_permission_routes(app)
+
+from web.integration_routes import register_integration_routes
+register_integration_routes(app)
+
 # Temporary database migration protection
 
 
@@ -1920,6 +1926,9 @@ def integration_write_guard():
             ("reserve_package_api", "POST"),
             ("release_reservation_api", "POST"),
             ("save_settings", "POST"),
+            ("save_user_permissions_api", "PUT"),
+            ("preview_integration_api", "POST"),
+            ("apply_integration_api", "POST"),
         }
     ):
         from web.postgres_db import get_engine
@@ -1950,6 +1959,3 @@ def integration_write_guard():
 
 if __name__ == "__main__":
     app.run(host="127.0.0.1", port=5001, debug=True)
-
-    
-

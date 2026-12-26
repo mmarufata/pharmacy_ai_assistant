@@ -17,7 +17,27 @@
         for (const item of items) {
 
             const allowed = item.dataset.roles.split(" ");
-            const permitted = allowed.includes(role);
+
+            let permitted = allowed.includes(role);
+
+            const name = item.textContent.trim();
+            const permissions = user?.permissions || {};
+
+            if (name.includes("AI Asistan")) {
+                permitted = permitted && permissions.use_ai === true;
+            }
+
+            if (name.includes("Ge\u00e7mi\u015f") && role !== "admin") {
+                permitted = permitted && permissions.use_ai === true;
+            }
+
+            if (name.endsWith("Sat\u0131\u015f")) {
+                permitted = permitted && (
+                    permissions.create_sales === true ||
+                    permissions.sales_financials === true
+                );
+            }
+
 
             item.hidden = !permitted;
 

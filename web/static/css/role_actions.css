@@ -5,3 +5,30 @@ html:not([data-action-role="admin"]) .delete-customer-btn,
 html:not([data-action-role="admin"]) .delete-product-btn {
     display: none !important;
 }
+
+html:not([data-financial-access="allowed"]) [data-financial-only],
+html:not([data-financial-access="allowed"]) .stat-card:has(#dashboardTotalSales),
+html:not([data-financial-access="allowed"]) .panel:has(#todaySalesTotal),
+html:not([data-financial-access="allowed"]) .panel:has(#salesPeriodSelect),
+html:not([data-financial-access="allowed"]) .sales-panel:has(#salesPeriodSelect),
+html:not([data-financial-access="allowed"]) .sales-report-panel:has(#salesPeriodSelect) {
+    display: none !important;
+}
+html:not([data-financial-access="allowed"]) .right-panels {
+    grid-column: 1 / -1;
+}
+
+html:not([data-ai-access="allowed"]) [data-ai-only] {
+    display: none !important;
+}
+@media (min-width: 850px) {
+    html:not([data-financial-access="allowed"]) .stats-grid {
+        grid-template-columns: repeat(6, minmax(0, 1fr));
+    }
+    html:not([data-financial-access="allowed"]) .stats-grid > .stat-card {
+        grid-column: span 2;
+    }
+    html:not([data-financial-access="allowed"]) .stats-grid > .stat-card:nth-last-child(-n+2) {
+        grid-column: span 3;
+    }
+}

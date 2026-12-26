@@ -3719,6 +3719,11 @@ document.addEventListener("DOMContentLoaded", function () {
                 window.setupPackagePage(extraPage);
             }
 
+            if (normalizedMenuName === "Entegrasyonlar") {
+                window.setupIntegrationPage(extraPage);
+            }
+
+
             if (normalizedMenuName === "Re\u00e7eteler") {
                 setupPrescriptionPage();
             }

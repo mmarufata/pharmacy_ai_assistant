@@ -4,6 +4,7 @@ from flask import (
 
 from web.auth_service import get_authenticated_user
 from web.auth_routes import valid_csrf
+from web.permission_service import endpoint_allowed
 
 
 ALL_ROLES = {"admin", "pharmacist", "staff"}
@@ -18,6 +19,13 @@ PERMISSIONS = {
 
 
     "get_staff": ADMIN_ONLY,
+    "get_user_permissions_api": ADMIN_ONLY,
+    "preview_integration_api": ADMIN_ONLY,
+    "apply_integration_api": ADMIN_ONLY,
+    "get_integrations_api": ADMIN_ONLY,
+    "get_integration_detail_api": ADMIN_ONLY,
+    "export_integration_api": ADMIN_ONLY,
+    "save_user_permissions_api": ADMIN_ONLY,
     "add_staff": ADMIN_ONLY,
     "edit_staff": ADMIN_ONLY,
     "change_staff_status": ADMIN_ONLY,
@@ -130,6 +138,13 @@ def register_access_control(app):
             return jsonify({
                 "success": False,
                 "message": "Permission denied."
+            }), 403
+
+        if not endpoint_allowed(user, request.endpoint):
+
+            return jsonify({
+                "success": False,
+                "message": "Bu islem icin kisisel yetkiniz bulunmuyor."
             }), 403
 
         if request.method not in {

@@ -128,6 +128,11 @@ def current_user():
             "message": "Authentication required."
         }), 401
 
+    from web.permission_service import effective_permissions
+
+    user = dict(user)
+    user["permissions"] = effective_permissions(user)
+
     return jsonify({
         "success": True,
         "user": user,

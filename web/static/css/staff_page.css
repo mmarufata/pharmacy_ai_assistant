@@ -618,3 +618,127 @@ button[data-status]:hover {
     filter: brightness(.94);
 }
 
+
+.staff-permission-dialog {
+    position: fixed;
+    inset: 0;
+    margin: auto;
+    width: min(610px, 92vw);
+    max-height: 88vh;
+    overflow: auto;
+    padding: 26px;
+    color: #25362e;
+    background: #fff;
+    border: 1px solid #dce6de;
+    border-radius: 16px;
+    box-shadow: 0 18px 70px #17362430;
+}
+.staff-permission-dialog::backdrop {
+    background: #14291e66;
+}
+.permission-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    padding-bottom: 18px;
+    border-bottom: 1px solid #e4ebe5;
+}
+.permission-header h2 {
+    margin: 0 0 6px;
+    font-size: 21px;
+}
+.permission-header p {
+    margin: 0;
+    color: #718078;
+    font-size: 13px;
+}
+.permission-row {
+    display: flex;
+    gap: 20px;
+    justify-content: space-between;
+    align-items: center;
+    padding: 16px 0;
+    border-bottom: 1px solid #e9eeea;
+}
+.permission-row strong {
+    display: block;
+    font-size: 14px;
+}
+.permission-row small {
+    display: block;
+    color: #718078;
+    font-size: 12px;
+    margin-top: 5px;
+}
+.permission-unavailable {
+    opacity: .5;
+}
+.permission-switch {
+    appearance: none;
+    width: 42px;
+    height: 24px;
+    flex: 0 0 42px;
+    border: 0;
+    border-radius: 30px;
+    background: #cbd5ce;
+    position: relative;
+    cursor: pointer;
+}
+.permission-switch::after {
+    content: "";
+    position: absolute;
+    left: 3px;
+    top: 3px;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: white;
+    transition: transform .15s ease;
+}
+.permission-switch:checked {
+    background: #286044;
+}
+.permission-switch:checked::after {
+    transform: translateX(18px);
+}
+.permission-switch:focus-visible {
+    outline: 2px solid #286044;
+    outline-offset: 3px;
+}
+.permission-note {
+    padding: 13px;
+    background: #f0f6f1;
+    color: #526b59;
+    border-radius: 8px;
+    font-size: 12px;
+    line-height: 1.7;
+}
+.permission-footer {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 18px;
+}
+.staff-permission-dialog button,
+.staff-permission-trigger {
+    border: 1px solid #dce6de;
+    border-radius: 7px;
+    background: #f3f7f4;
+    color: #286044;
+    padding: 10px 14px;
+    cursor: pointer;
+    font-size: 12px;
+    font-weight: 600;
+}
+#permissionSave {
+    background: #286044;
+    color: white;
+}
+#permissionError {
+    color: #b42318;
+    font-size: 13px;
+}
+.staff-permission-dialog button:disabled {
+    opacity: .5;
+    cursor: not-allowed;
+}

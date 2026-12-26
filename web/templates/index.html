@@ -2,7 +2,7 @@
 <html lang="tr">
 
 <head>
-    <script src="/static/js/auth_session.js?v=2"></script>
+    <script src="/static/js/auth_session.js?v=4"></script>
 
     <link rel="icon" type="image/svg+xml" href="/static/favicon.svg?v=2">
     <meta charset="UTF-8">
@@ -11,14 +11,15 @@
 
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/corporate-theme.css') }}?v=2">
-<link rel="stylesheet" href="/static/css/staff_page.css?v=6">
+<link rel="stylesheet" href="/static/css/staff_page.css?v=7">
 <link rel="stylesheet" href="/static/css/history_page.css?v=1">
 <link rel="stylesheet" href="/static/css/report_page.css?v=1">
 <link rel="stylesheet" href="/static/css/report_settings.css?v=2">
 <link rel="stylesheet" href="/static/css/package_page.css?v=6">
+    <link rel="stylesheet" href="/static/css/integration_page.css?v=2">
 <link rel="stylesheet" href="/static/css/role_menu.css?v=1">
 <link rel="stylesheet" href="/static/css/account_switch.css?v=1">
-<link rel="stylesheet" href="/static/css/role_actions.css?v=2">
+<link rel="stylesheet" href="/static/css/role_actions.css?v=4">
 <link rel="stylesheet" href="/static/css/notifications.css?v=2">
 </head>
 
@@ -89,6 +90,11 @@
         <span>&#9635;</span>
         Karekod ve Kutu Takibi
     </a>
+                <a href="#" class="menu-item" id="integrationsMenu"
+                   data-roles="admin" hidden>
+                    <span>&#9635;</span>Entegrasyonlar
+                </a>
+
 
 <a data-roles="admin" hidden href="#" class="menu-item" id="reportsMenu">
         <span>&#9636;</span>
@@ -247,7 +253,7 @@
                         </div>
                     </div>
 
-                    <div class="dashboard-ai-feature">
+                    <div class="dashboard-ai-feature" data-financial-only="true">
                         <span class="dashboard-ai-feature-icon">▥</span>
                         <div>
                             <strong>Satış Analizi</strong>
@@ -263,7 +269,7 @@
             </section>
             <section class="stats-grid">
 
-                <div class="stat-card">
+                <div class="stat-card" data-financial-only="true">
                     <div class="stat-icon green">₺</div>
                     <p class="stat-label">TOPLAM SATIŞ</p>
                     <h2 id="dashboardTotalSales">₺0,00</h2>
@@ -320,7 +326,7 @@
             <!-- GRAFİK VE SAĞ PANEL -->
             <section class="content-grid">
 
-                <div class="sales-panel">
+                <div class="sales-panel" data-financial-only="true">
 
                     <div class="panel-header">
                         <div>
@@ -384,7 +390,7 @@
 
 
                     <!-- SATIŞ ÖZETİ -->
-                    <div class="panel summary-panel">
+                    <div class="panel summary-panel" data-financial-only="true">
 
                         <div class="panel-header">
                             <h3>Satış Özeti</h3>
@@ -410,7 +416,7 @@
 
 
             <!-- SON SATIŞLAR -->
-            <section class="panel orders-panel">
+            <section class="panel orders-panel" data-financial-only="true">
 
                 <div class="panel-header">
 
@@ -457,12 +463,13 @@
     </div>
     <script src="{{ url_for('static', filename='js/app.js') }}?v=13"></script>
 <script src="/static/js/user_profile.js?v=1"></script>
-<script src="/static/js/staff_page.js?v=2"></script>
+<script src="/static/js/staff_page.js?v=4"></script>
 <script src="/static/js/history_page.js?v=1"></script>
 <script src="/static/js/report_page.js?v=1"></script>
 <script src="/static/js/report_settings.js?v=4"></script>
 <script src="/static/js/package_page.js?v=6"></script>
-<script src="/static/js/role_menu.js?v=1"></script>
+    <script src="/static/js/integration_page.js?v=2"></script>
+<script src="/static/js/role_menu.js?v=2"></script>
 
 <dialog id="asDialog" class="as-dialog">
     <form id="asForm">
